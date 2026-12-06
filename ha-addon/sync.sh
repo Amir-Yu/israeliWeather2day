@@ -10,7 +10,6 @@ cp ../server.py ../app.js ../rain-radar-combined-stable2.html israeli_weather/ap
 mkdir -p israeli_weather/app/runner israeli_weather/app/tools
 cp ../runner/*.js israeli_weather/app/runner/
 cp ../tools/nowcast-core.js israeli_weather/app/tools/
-if [ -d ../card ]; then mkdir -p israeli_weather/app/card && cp ../card/* israeli_weather/app/card/; fi
 echo "Refreshed israeli_weather/app"
 if [ -n "$1" ]; then
   COPYFILE_DISABLE=1 tar -C . -cf - israeli_weather | ssh "$1" 'sudo -n tar -C /addons -xf - && sudo -n chown -R root:root /addons/israeli_weather'

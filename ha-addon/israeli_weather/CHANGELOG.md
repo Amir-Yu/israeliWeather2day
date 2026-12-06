@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- The dashboard card moved to its own HACS repository (Amir-Yu/rain-radar-card). The add-on no longer copies it into `/config/www` and no longer needs write access to the HA config folder.
+
 ## 1.5.0
 
 - Lovelace card (`rain-radar-card`) and "Rain heads-up" notification blueprint.

@@ -25,18 +25,14 @@ recorder:
       - sensor.rain_radar_summary
 ```
 
-The read-write `homeassistant_config` mapping is only used to copy the card into `www/`.
-
 ## Card
 
-The add-on copies the card to `/config/www/rain-radar/rain-radar-card.js` on start. Add it as a dashboard resource (`/local/rain-radar/rain-radar-card.js`, type JavaScript module), then:
+Install **Rain Radar Card** with HACS from https://github.com/Amir-Yu/rain-radar-card (custom repository, type Dashboard), then:
 
 ```yaml
 type: custom:rain-radar-card
 entity: sensor.rain_radar_summary
 ```
-
-Optional: `title`, `show_current`, `show_hourly`, `show_bars`.
 
 ## Data sources
 
@@ -49,4 +45,4 @@ Credits: Israel Meteorological Service, Open-Meteo, RainViewer, OpenWeatherMap, 
 - Radar frames are 5-10 minutes old. For 1-5 minute reactions use a local rain sensor.
 - The HTTPS port 8443 has no Home Assistant login: keep it on your LAN.
 
-Full documentation, the blueprint and the card source: https://github.com/Amir-Yu/israeliWeather2day
+Full documentation and the blueprint: https://github.com/Amir-Yu/israeliWeather2day

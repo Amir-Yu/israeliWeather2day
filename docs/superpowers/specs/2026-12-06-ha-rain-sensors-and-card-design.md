@@ -118,7 +118,7 @@ minimal MQTT client; vendored or `mqtt` npm package. Prefer no runtime npm insta
 - Config: `entity` (the summary sensor; required), `show_current`, `show_hourly`, `show_bars`, `title`.
 - Layout mirrors the existing forecast panel: headline + detail, 6-h rain bars (radar slots
   distinguished from model slots), dry windows, current conditions, hourly strip.
-- Distribution: **(my call)** the add-on copies the card to `/config/www/rain-radar/` at start
+- Distribution (superseded in 1.5.1: the card now ships as its own HACS repo, Amir-Yu/rain-radar-card): **(my call)** the add-on copies the card to `/config/www/rain-radar/` at start
   (`map: homeassistant_config:rw`… or `addon_config`), and the README tells users to add the
   `/local/rain-radar/rain-radar-card.js` resource. HACS packaging later.
 

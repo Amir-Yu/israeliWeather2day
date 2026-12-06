@@ -4,7 +4,7 @@ A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a r
 
 - **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers.
 - **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary.
-- **Lovelace card** that shows the nowcast on any dashboard.
+- **Lovelace card** that shows the nowcast on any dashboard ([separate repo](https://github.com/Amir-Yu/rain-radar-card), installed via HACS).
 - **Blueprint** that sends a phone notification shortly before rain arrives.
 
 ## Install
@@ -65,22 +65,18 @@ The add-on recomputes every 5 minutes (at minute 1, 6, 11, ... past the hour, pl
 
 ## Lovelace card
 
-The add-on copies the card file to `/config/www/rain-radar/rain-radar-card.js` each time it starts.
+The dashboard card lives in its own repository, **[Amir-Yu/rain-radar-card](https://github.com/Amir-Yu/rain-radar-card)**, and installs through HACS like any other card:
 
-1. Settings, Dashboards, three-dot menu, Resources, Add resource.
-2. URL `/local/rain-radar/rain-radar-card.js`, type **JavaScript module**.
-3. Add the card:
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Amir-Yu&repository=rain-radar-card&category=plugin)
+
+Or in HACS: three-dot menu, **Custom repositories**, add `https://github.com/Amir-Yu/rain-radar-card` as type **Dashboard**, then **Download**. HACS registers the dashboard resource for you. Then add the card:
 
 ```yaml
 type: custom:rain-radar-card
 entity: sensor.rain_radar_summary
-title: Rain
-show_current: true
-show_hourly: true
-show_bars: true
 ```
 
-`show_current`, `show_hourly` and `show_bars` default to on, `title` is optional. The card uses the Home Assistant language (English or Hebrew) for its labels.
+Options (`title`, `show_current`, `show_hourly`, `show_bars`) are in the card's README.
 
 ## Blueprint
 

@@ -24,7 +24,7 @@ test('ha-addon/israeli_weather/app matches what sync.sh produces', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'addon-sync-'));
     try {
         for (const f of ['server.py', 'app.js', 'rain-radar-combined-stable2.html']) fs.copyFileSync(path.join(root, f), path.join(tmp, f));
-        for (const d of ['runner', 'tools', 'card']) {
+        for (const d of ['runner', 'tools']) {
             if (fs.existsSync(path.join(root, d))) fs.cpSync(path.join(root, d), path.join(tmp, d), { recursive: true });
         }
         fs.cpSync(path.join(root, 'ha-addon'), path.join(tmp, 'ha-addon'), {
