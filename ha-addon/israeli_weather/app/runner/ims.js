@@ -1,0 +1,120 @@
+'use strict';
+// Nearest IMS town to HA's home + its current conditions and next hours.
+// Mirrors app.js (loadForecastLocations, nearestLocation, renderForecast); date/hour
+// keys are Israel local time, so the process must run with TZ set.
+
+const LOCATIONS_TTL = 24 * 60 * 60 * 1000;
+const FORECAST_TTL = 30 * 60 * 1000;
+const NEXT_HOURS = 6;
+
+let locCache = null;               // { at, list }
+const fcCache = new Map();         // town id -> { at, data }
+
+function _resetCache() { locCache = null; fcCache.clear(); }
+
+function distanceKm(lat1, lon1, lat2, lon2) {
+    const R = 6371, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function parseLocations(data) {
+    return Object.values(data || {})
+        .map(l => ({ id: parseInt(l.lid), name: String(l.name).trim(), lat: parseFloat(l.lat), lon: parseFloat(l.lon), park: l.is_park === '1' }))
+        .filter(l => l.id && l.name && isFinite(l.lat) && isFinite(l.lon));
+}
+
+// locations: IMS locations_info `data` object (or an array already parsed).
+function nearestTown(locations, lat, lon) {
+    const list = Array.isArray(locations) ? locations : parseLocations(locations);
+    let best = null, bestD = Infinity;
+    for (const l of list) {
+        if (l.park) continue;
+        const d = distanceKm(lat, lon, l.lat, l.lon);
+        if (d < bestD) { best = l; bestD = d; }
+    }
+    return best ? { id: best.id, name: best.name } : null;
+}
+
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+const pad = n => String(n).padStart(2, '0');
+
+// data: IMS forecast_data `data` object keyed by date. Returns snapshot without `place`.
+function imsSnapshot(data, nowMs) {
+    if (!data || typeof data !== 'object') return null;
+    const now = new Date(nowMs);
+    const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const tomorrowKey = Object.keys(data).find(k => k > todayKey) || todayKey;
+    const dayData = data[todayKey]?.hourly ? data[todayKey] : data[tomorrowKey];
+    const daily = dayData?.daily || data[tomorrowKey]?.daily || {};
+
+    const nowHour = now.getHours();
+    const hourly = dayData?.hourly || {};
+    const hourKeys = Object.keys(hourly).sort();
+    const nearestKey = hourKeys.find(k => parseInt(k) >= nowHour) || hourKeys[hourKeys.length - 1];
+    const cur = nearestKey ? hourly[nearestKey] : null;
+    if (!cur) return null;
+
+    const all = [];
+    for (const [day, obj] of Object.entries(data)) {
+        if (!obj?.hourly) continue;
+        for (const [hk, hv] of Object.entries(obj.hourly)) all.push({ day, hour: parseInt(hk), data: hv });
+    }
+    all.sort((a, b) => a.day === b.day ? a.hour - b.hour : a.day < b.day ? -1 : 1);
+    const startIdx = all.findIndex(h => h.day > todayKey || (h.day === todayKey && h.hour > nowHour));
+    const next = startIdx < 0 ? [] : all.slice(startIdx, startIdx + NEXT_HOURS);
+
+    return {
+        place: null,
+        current: {
+            temp: num(cur.temperature),
+            humidity: num(cur.relative_humidity),
+            wind: num(cur.wind_speed),
+            gust: num(cur.gust_speed),
+            uv: num(daily.maximum_uvi || cur.u_v_i_max || '0'),
+            code: cur.weather_code,
+        },
+        hourly: next.map(h => {
+            const [y, m, d] = h.day.split('-').map(Number);
+            return { time: new Date(y, m - 1, d, h.hour).toISOString(), temp: num(h.data.temperature), code: h.data.weather_code };
+        }),
+    };
+}
+
+async function getJson(fetchFn, url, headers) {
+    const resp = await fetchFn(url, { headers });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return resp.json();
+}
+
+async function fetchIms(lat, lon, { fetchFn = globalThis.fetch, imsBase, nowMs = Date.now() } = {}) {
+    const headers = { 'User-Agent': 'Mozilla/5.0', Referer: imsBase + '/' };
+    try {
+        if (!locCache || nowMs - locCache.at >= LOCATIONS_TTL) {
+            const json = await getJson(fetchFn, imsBase + '/en/locations_info', headers);
+            const list = parseLocations(json.data);
+            if (!list || list.length === 0) throw new Error('empty locations list');
+            locCache = { at: nowMs, list };
+        }
+        const town = nearestTown(locCache.list, lat, lon);
+        if (!town) return null;
+        let fc = fcCache.get(town.id);
+        if (!fc || nowMs - fc.at >= FORECAST_TTL) {
+            const json = await getJson(fetchFn, `${imsBase}/en/forecast_data/${town.id}`, headers);
+            const fresh = { at: nowMs, data: json.data };
+            if (!imsSnapshot(fresh.data, nowMs)) return null;   // do not cache an unusable response
+            fc = fresh;
+            fcCache.set(town.id, fc);
+        }
+        const snap = imsSnapshot(fc.data, nowMs);
+        if (!snap) return null;
+        snap.place = town.name;
+        return snap;
+    } catch (e) {
+        console.warn(`IMS fetch failed: ${e && e.message ? e.message : e}`);
+        return null;
+    }
+}
+
+module.exports = { nearestTown, imsSnapshot, fetchIms, _resetCache };

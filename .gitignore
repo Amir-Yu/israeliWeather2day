@@ -1,0 +1,14 @@
+# private / local
+NOTES.local.md
+.env
+.claude/settings.local.json
+# third-party copies and old snapshots (not ours to publish)
+backup/
+# data
+radar-archive/
+# junk
+__pycache__/
+.ruff_cache/
+.DS_Store
+# agent workspaces
+.superpowers/

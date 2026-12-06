@@ -1,0 +1,327 @@
+{
+ "entity_id": "sensor.rain_radar_summary",
+ "state": "🌧️ Rain stops ~20:55",
+ "attributes": {
+  "detail": "then dry until ~21:45",
+  "walk_windows": [
+   {
+    "label": "15-min break",
+    "text": "20:55 – 21:45 (50 min)"
+   },
+   {
+    "label": "1-hour break",
+    "text": "tomorrow 01:15 – 08:45+ (7 h 30 min+)"
+   }
+  ],
+  "slots": [
+   {
+    "time": "2026-12-06T18:45:00.000Z",
+    "dur": 5,
+    "mm": 0.29,
+    "wet": true,
+    "src": "radar",
+    "frac": 1
+   },
+   {
+    "time": "2026-12-06T18:50:00.000Z",
+    "dur": 5,
+    "mm": 0.25,
+    "wet": true,
+    "src": "radar",
+    "frac": 0.48
+   },
+   {
+    "time": "2026-12-06T18:55:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.04
+   },
+   {
+    "time": "2026-12-06T19:00:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.14285714285714285
+   },
+   {
+    "time": "2026-12-06T19:05:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.2653061224489796
+   },
+   {
+    "time": "2026-12-06T19:10:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.2857142857142857
+   },
+   {
+    "time": "2026-12-06T19:15:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.16326530612244897
+   },
+   {
+    "time": "2026-12-06T19:20:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.20987654320987653
+   },
+   {
+    "time": "2026-12-06T19:25:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.12345679012345678
+   },
+   {
+    "time": "2026-12-06T19:30:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.024691358024691357
+   },
+   {
+    "time": "2026-12-06T19:35:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.08641975308641975
+   },
+   {
+    "time": "2026-12-06T19:40:00.000Z",
+    "dur": 5,
+    "mm": 0,
+    "wet": false,
+    "src": "radar",
+    "frac": 0.23140495867768596
+   },
+   {
+    "time": "2026-12-06T19:45:00.000Z",
+    "dur": 5,
+    "mm": 0.12601626016260162,
+    "wet": true,
+    "src": "radar",
+    "frac": 0.33884297520661155
+   },
+   {
+    "time": "2026-12-06T19:50:00.000Z",
+    "dur": 5,
+    "mm": 0.16522988505747127,
+    "wet": true,
+    "src": "radar",
+    "frac": 0.4793388429752066
+   },
+   {
+    "time": "2026-12-06T19:55:00.000Z",
+    "dur": 5,
+    "mm": 0.21236559139784947,
+    "wet": true,
+    "src": "radar",
+    "frac": 0.512396694214876
+   },
+   {
+    "time": "2026-12-06T20:00:00.000Z",
+    "dur": 15,
+    "mm": 0.6,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T20:15:00.000Z",
+    "dur": 15,
+    "mm": 0.73,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T20:30:00.000Z",
+    "dur": 15,
+    "mm": 0.73,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T20:45:00.000Z",
+    "dur": 15,
+    "mm": 0.73,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T21:00:00.000Z",
+    "dur": 15,
+    "mm": 0.73,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T21:15:00.000Z",
+    "dur": 15,
+    "mm": 0.43,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T21:30:00.000Z",
+    "dur": 15,
+    "mm": 0.43,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T21:45:00.000Z",
+    "dur": 15,
+    "mm": 0.43,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T22:00:00.000Z",
+    "dur": 15,
+    "mm": 0.43,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T22:15:00.000Z",
+    "dur": 15,
+    "mm": 0.1,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T22:30:00.000Z",
+    "dur": 15,
+    "mm": 0.1,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T22:45:00.000Z",
+    "dur": 15,
+    "mm": 0.1,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T23:00:00.000Z",
+    "dur": 15,
+    "mm": 0.1,
+    "wet": true,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T23:15:00.000Z",
+    "dur": 15,
+    "mm": 0.08,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T23:30:00.000Z",
+    "dur": 15,
+    "mm": 0.08,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-06T23:45:00.000Z",
+    "dur": 15,
+    "mm": 0.08,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-07T00:00:00.000Z",
+    "dur": 15,
+    "mm": 0.08,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-07T00:15:00.000Z",
+    "dur": 15,
+    "mm": 0.03,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-07T00:30:00.000Z",
+    "dur": 15,
+    "mm": 0.03,
+    "wet": false,
+    "src": "model"
+   },
+   {
+    "time": "2026-12-07T00:45:00.000Z",
+    "dur": 15,
+    "mm": 0.03,
+    "wet": false,
+    "src": "model"
+   }
+  ],
+  "source": "radar+model",
+  "updated": "2026-12-06T18:48:41.726Z",
+  "ims": {
+   "place": "Tel Aviv Coast",
+   "current": {
+    "temp": 16,
+    "humidity": 61,
+    "wind": 18,
+    "gust": 34,
+    "uv": 3,
+    "code": "1140"
+   },
+   "hourly": [
+    {
+     "time": "2026-12-06T19:00:00.000Z",
+     "temp": 16,
+     "code": "1140"
+    },
+    {
+     "time": "2026-12-06T20:00:00.000Z",
+     "temp": 17,
+     "code": "1560"
+    },
+    {
+     "time": "2026-12-06T21:00:00.000Z",
+     "temp": 17,
+     "code": "1230"
+    },
+    {
+     "time": "2026-12-06T22:00:00.000Z",
+     "temp": 17,
+     "code": "1560"
+    },
+    {
+     "time": "2026-12-06T23:00:00.000Z",
+     "temp": 17,
+     "code": "1560"
+    },
+    {
+     "time": "2026-12-07T00:00:00.000Z",
+     "temp": 16,
+     "code": "1230"
+    }
+   ]
+  },
+  "friendly_name": "Rain radar Rain summary",
+  "icon": "mdi:weather-rainy"
+ },
+ "last_updated": "2026-12-06T18:48:41.726Z"
+}

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>:root{--primary-text-color:#212121;--secondary-text-color:#727272;--card-background-color:#fff;--divider-color:#e0e0e0;--primary-color:#03a9f4}
+body.dark{--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:#383838;background:#111}
+body{margin:0;padding:8px}ha-card{display:block;background:var(--card-background-color);border-radius:12px}</style>
+<div id="wrap"><rain-radar-card></rain-radar-card></div>
+<script type="module">
+import '../card/rain-radar-card.js';
+const q = new URLSearchParams(location.search);
+if (q.get('dark') === '1') document.body.classList.add('dark');
+if (q.get('w')) document.getElementById('wrap').style.width = q.get('w') + 'px';
+const fx = await (await fetch('./fixtures/card/summary.json')).json();
+const el = document.querySelector('rain-radar-card');
+el.setConfig({ entity: fx.entity_id, title: 'Rain radar' });
+el.hass = { locale: { language: q.get('lang') || 'en' }, states: { [fx.entity_id]: fx } };
+</script>

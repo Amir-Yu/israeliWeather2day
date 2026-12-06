@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+import http.server
+import socketserver
+import threading
+import webbrowser
+import os
+import urllib.request
+import http.cookiejar
+import json
+import ssl
+import urllib.parse
+import re
+import shutil
+import time
+
+PORT = int(os.environ.get("PORT", "8002"))
+# Set by the Home Assistant add-on: no browser to open, serve the app at "/".
+HEADLESS = os.environ.get("HEADLESS") == "1"
+DIR = os.path.dirname(os.path.abspath(__file__))
+FILE = "rain-radar-combined-stable2.html"
+
+# Home Assistant add-on: the Configuration tab is written to this file.
+OPTIONS_FILE = os.environ.get("OPTIONS_FILE", "/data/options.json")
+HTTPS_PORT = int(os.environ.get("HTTPS_PORT", "8443"))
+SSL_DIR = os.environ.get("SSL_DIR", "/ssl")
+
+
+def load_options():
+    try:
+        with open(OPTIONS_FILE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def default_params(opts):
+    """Add-on options → app URL parameters. Unset options are left out, so
+    the page's own saved settings still apply to them."""
+    p = {}
+    for key in ("theme", "map", "lat", "lng", "zoom", "city"):
+        v = opts.get(key)
+        if v not in (None, ""):
+            p[key] = str(v)
+    for key, param in (("rainviewer", "rv"), ("ims", "ims"), ("composite", "comp"), ("play", "play")):
+        if isinstance(opts.get(key), bool):
+            p[param] = "1" if opts[key] else "0"
+    # Anything else, raw: e.g. "tools=0&timeline=0&embed=1"
+    for k, v in urllib.parse.parse_qsl(opts.get("extra_params") or "", keep_blank_values=True):
+        p[k] = v
+    return p
+
+
+DEFAULTS = default_params(load_options())
+
+# Radar archive: every IMSRadar frame is saved so the nowcast can be scored and tuned later
+# (tools/nowcast-eval.js). ~0.5 KB per dry frame, ~40 KB per rainy one (≈ 11 MB per rainy day).
+ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR") or os.path.join(DIR, "radar-archive")
+# 0 = archiving off. Add-on option "archive_days" wins over the env var (the add-on image sets 0).
+ARCHIVE_DAYS = int(load_options().get("archive_days", os.environ.get("ARCHIVE_DAYS", "30")))
+IMS = "https://ims.gov.il"
+
+PROXY_ROUTES = {
+    "/proxy-ims/": "https://ims.gov.il",
+}
+
+# OpenWeatherMap tiles: the server adds the key, so it never reaches the browser.
+# Key from the add-on option "owm_api_key" or the OWM_API_KEY env var; blank = layers hidden.
+OWM_API_KEY = (load_options().get("owm_api_key") or os.environ.get("OWM_API_KEY") or "").strip()
+OWM_TILE = re.compile(r"^/proxy-owm/(precipitation_new|clouds_new)/\d{1,2}/\d{1,7}/\d{1,7}\.png$")
+
+# Only these files are served (not NOTES, backups, the archive…)
+STATIC_FILES = {"/" + FILE, "/app.js"}
+
+# One persistent opener per target domain — keeps load-balancer cookies alive
+_openers = {}
+
+
+def _get_opener(target):
+    if target not in _openers:
+        jar = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        _openers[target] = opener
+    return _openers[target]
+
+
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+    "Accept": "image/webp,image/png,image/*,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+
+def fetch(target, path, timeout=10):
+    req = urllib.request.Request(target + path, headers={**BROWSER_HEADERS, "Referer": target + "/"})
+    with _get_opener(target).open(req, timeout=timeout) as resp:
+        return resp.read(), resp.headers.get("Content-Type", "application/octet-stream")
+
+
+def archive_radar_once():
+    """Save any IMSRadar frames not yet on disk; drop day folders older than ARCHIVE_DAYS."""
+    body, _ = fetch(IMS, "/en/radar_satellite/1")
+    items = json.loads(body)["data"]["types"].get("IMSRadar", [])
+    saved = 0
+    for it in items:
+        name = os.path.basename(it["file_name"])        # IMSRadar4GIS_202612061640_0.png (Israel time)
+        m = re.search(r"_(\d{4})(\d{2})(\d{2})\d{4}_", name)
+        if not m:
+            continue
+        day_dir = os.path.join(ARCHIVE_DIR, f"{m[1]}-{m[2]}-{m[3]}")
+        path = os.path.join(day_dir, name)
+        if os.path.exists(path):
+            continue
+        data, ctype = fetch(IMS, it["file_name"])
+        if not ctype.startswith("image/png"):
+            continue
+        os.makedirs(day_dir, exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+        saved += 1
+    cutoff = time.strftime("%Y-%m-%d", time.localtime(time.time() - ARCHIVE_DAYS * 86400))
+    for d in os.listdir(ARCHIVE_DIR) if os.path.isdir(ARCHIVE_DIR) else []:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and d < cutoff:
+            shutil.rmtree(os.path.join(ARCHIVE_DIR, d), ignore_errors=True)
+    return saved
+
+
+def start_radar_archive():
+    if ARCHIVE_DAYS <= 0:
+        return
+
+    def loop():
+        while True:
+            try:
+                archive_radar_once()
+            except Exception as e:  # network hiccup, IMS down…: try again next round
+                print("Radar archive:", e)
+            time.sleep(300)  # IMS publishes a frame every 5 min and lists the last ~2 h
+
+    threading.Thread(target=loop, daemon=True).start()
+    print(f"Archiving IMS radar frames to {ARCHIVE_DIR} (kept {ARCHIVE_DAYS} days)")
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=DIR, **kwargs)
+
+    def end_headers(self):
+        # Dev server: make the browser revalidate local files every load, so
+        # edits to app.js / the HTML show up without a hard refresh.
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def log_error(self, fmt, *args):
+        # Suppress benign client-disconnect noise (ConnectionResetError, etc.)
+        if args and "Connection reset" in str(args):
+            return
+        super().log_error(fmt, *args)
+
+    def do_GET(self):
+        # "/" (also what HA ingress opens) serves the app. The URLs inside it
+        # are relative, so they resolve under /api/hassio_ingress/<token>/ too.
+        if self.path == "/" or self.path.startswith("/?"):
+            # Precedence: URL params > add-on options > settings saved in the page.
+            # Missing defaults are added by a *relative* redirect ("./?…"), which
+            # stays inside the ingress prefix.
+            given = urllib.parse.parse_qsl(self.path[2:], keep_blank_values=True)
+            have = {k for k, _ in given}
+            missing = [(k, v) for k, v in DEFAULTS.items() if k not in have]
+            if missing:
+                self.send_response(302)
+                self.send_header("Location", "./?" + urllib.parse.urlencode(given + missing))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.path = "/" + FILE + self.path[1:]
+        for prefix, target in PROXY_ROUTES.items():
+            if self.path.startswith(prefix):
+                self._proxy(prefix, target)
+                return
+        path = self.path.split("?", 1)[0]
+        if path == "/config.json":
+            body = json.dumps({"owm": bool(OWM_API_KEY)}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path.startswith("/proxy-owm/"):
+            if not (OWM_API_KEY and OWM_TILE.match(path)):
+                self.send_error(404)
+                return
+            self.path = path[len("/proxy-owm"):] + "?appid=" + OWM_API_KEY
+            self._proxy("/", "https://tile.openweathermap.org/map")
+            return
+        if path not in STATIC_FILES:
+            self.send_error(404)
+            return
+        super().do_GET()
+
+    def _proxy(self, prefix, target):
+        target_path = self.path[len(prefix) - 1 :]  # keep leading /
+        try:
+            body, content_type = fetch(target, target_path)
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except Exception as e:
+            self.send_error(502, type(e).__name__)  # no upstream URL (may hold a key) in errors
+
+
+def start_https():
+    """Optional HTTPS listener (HA add-on): lets dashboard Webpage cards embed
+    the app with their own URL params, using HA's certificate from /ssl."""
+    opts = load_options()
+    cert = os.path.join(SSL_DIR, opts.get("certfile") or "fullchain.pem")
+    key = os.path.join(SSL_DIR, opts.get("keyfile") or "privkey.pem")
+    if not opts.get("https", False):
+        return
+    if not (os.path.exists(cert) and os.path.exists(key)):
+        print(f"HTTPS off: {cert} / {key} not found")
+        return
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    httpsd = socketserver.ThreadingTCPServer(("", HTTPS_PORT), Handler)
+    # Handshake lazily, in each request's own thread, so a slow client can't
+    # block the accept loop.
+    httpsd.socket = ctx.wrap_socket(httpsd.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=httpsd.serve_forever, daemon=True).start()
+
+    def reload_daily():  # pick up DuckDNS / Let's Encrypt renewals without a restart
+        while True:
+            threading.Event().wait(24 * 3600)
+            try:
+                ctx.load_cert_chain(cert, key)
+            except (OSError, ssl.SSLError) as e:
+                print("HTTPS cert reload failed:", e)
+
+    threading.Thread(target=reload_daily, daemon=True).start()
+    print(f"HTTPS on port {HTTPS_PORT} ({os.path.basename(cert)})")
+
+
+if __name__ == "__main__":
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    if DEFAULTS:
+        print("Default params from add-on options:", urllib.parse.urlencode(DEFAULTS))
+    start_https()
+    start_radar_archive()
+    with socketserver.ThreadingTCPServer(("", PORT), Handler) as httpd:
+        url = f"http://localhost:{PORT}/{FILE}"
+        print(f"Serving at {url}  (Ctrl+C to stop)")
+        if not HEADLESS:
+            threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped.")

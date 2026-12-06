@@ -1,0 +1,116 @@
+process.env.TZ = 'Asia/Jerusalem';
+const test = require('node:test');
+const assert = require('node:assert');
+const { loadNowcast } = require('../tools/nowcast-core');
+const { intensityOf, computeStates, entityDefs, MODEL_CONFIDENCE } = require('../runner/entities');
+
+const NC = loadNowcast({ imsBase: 'https://ims.gov.il' });
+const NOW = Date.UTC(2026, 11, 6, 10, 0, 0);
+const MIN = 60000;
+
+function withNow(fn) {
+    const orig = Date.now;
+    Date.now = () => NOW;
+    try { return fn(); } finally { Date.now = orig; }
+}
+// 5-min radar slots for 1 h, then 15-min model slots up to 12 h.
+function build(wetAt = {}) {
+    const slots = [];
+    let t = NOW;
+    for (let i = 0; i < 12; i++, t += 5 * MIN) {
+        const w = wetAt[i];
+        slots.push({ time: new Date(t), dur: 5, mm: w ? 0.2 : 0, wet: !!w, src: 'radar', frac: w ? w.frac : 0 });
+    }
+    while (t < NOW + 12 * 3600 * MIN) {
+        const w = wetAt[`m${(t - NOW) / MIN}`];
+        slots.push({ time: new Date(t), dur: 15, mm: w ? 0.5 : 0, wet: !!w, src: 'model' });
+        t += 15 * MIN;
+    }
+    return slots;
+}
+const run = (slots, o = {}) => withNow(() => computeStates(NC, { slots, radarOk: o.radarOk !== false }, null, NOW, o.opts));
+
+test('all dry', () => {
+    const s = run(build());
+    assert.strictEqual(s.raining, false);
+    assert.strictEqual(s.starts_in, null);
+    assert.strictEqual(s.stops_in, null);
+    assert.strictEqual(s.confidence, null);
+    assert.strictEqual(s.rain_soon, false);
+    assert.strictEqual(s.intensity, 'none');
+});
+
+test('radar wet at +10 min, frac 0.6 -> rain_soon', () => {
+    const s = run(build({ 2: { frac: 0.6 } }));
+    assert.strictEqual(s.starts_in, 10);
+    assert.strictEqual(s.confidence, 60);
+    assert.strictEqual(s.rain_soon, true);
+    assert.strictEqual(s.intensity, 'light');
+});
+
+test('frac 0.4 -> not rain_soon', () => {
+    const s = run(build({ 2: { frac: 0.4 } }));
+    assert.strictEqual(s.confidence, 40);
+    assert.strictEqual(s.rain_soon, false);
+});
+
+test('model slot at +90 min', () => {
+    const s = run(build({ m90: true }));
+    assert.strictEqual(s.starts_in, 90);
+    assert.strictEqual(s.confidence, MODEL_CONFIDENCE);
+    assert.strictEqual(s.confidence, 30);
+    assert.strictEqual(s.rain_soon, false);
+});
+
+test('raining now, dry from +45 min', () => {
+    const w = {};
+    for (let i = 0; i < 9; i++) w[i] = { frac: 0.8 };
+    const s = run(build(w));
+    assert.strictEqual(s.raining, true);
+    assert.strictEqual(s.starts_in, 0);
+    assert.strictEqual(s.stops_in, 45);
+});
+
+test('summary truncated to 255', () => {
+    const fake = { ...NC, describeRain: () => ({ headline: 'x'.repeat(300), detail: 'd' }) };
+    const s = withNow(() => computeStates(fake, { slots: build(), radarOk: true }, null, NOW));
+    assert.strictEqual(s.summary.length, 255);
+});
+
+test('attributes slots limited to 6 h, source, ims, updated', () => {
+    const slots = build();
+    const s = run(slots);
+    assert.ok(s.attributes.slots.length > 0);
+    assert.ok(s.attributes.slots.every(x => new Date(x.time).getTime() < NOW + 6 * 3600 * MIN));
+    assert.strictEqual(typeof s.attributes.slots[0].time, 'string');
+    assert.strictEqual('frac' in s.attributes.slots[0], true);
+    const last = s.attributes.slots[s.attributes.slots.length - 1];
+    assert.strictEqual('frac' in last, false);
+    assert.strictEqual(s.attributes.source, 'radar+model');
+    assert.strictEqual(run(slots, { radarOk: false }).attributes.source, 'model only');
+    assert.strictEqual(s.attributes.ims, null);
+    assert.strictEqual(s.attributes.updated, new Date(NOW).toISOString());
+    assert.ok(Array.isArray(s.attributes.walk_windows));
+});
+
+test('res null -> null', () => {
+    assert.strictEqual(computeStates(NC, null, null, NOW), null);
+});
+
+test('intensityOf', () => {
+    assert.deepStrictEqual([0, 1, 4, 12].map(intensityOf), ['none', 'light', 'moderate', 'heavy']);
+});
+
+test('entityDefs', () => {
+    assert.deepStrictEqual(entityDefs('en').map(d => d.key),
+        ['raining', 'rain_soon', 'starts_in', 'stops_in', 'intensity', 'confidence', 'summary']);
+    for (const d of entityDefs('he')) assert.ok(/[^\x00-\x7f]/.test(d.name) && !/^[\x00-\x7f]+$/.test(d.name), d.key);
+});
+
+test('starts_in is at least 1 while not raining (rounds to 0)', () => {
+    const slots = build({ 1: { frac: 0.9 } });
+    slots[1].time = new Date(NOW + 20000);   // 20 s ahead, rounds to 0
+    const s = run(slots);
+    assert.strictEqual(s.raining, false);
+    assert.strictEqual(s.starts_in, 1);
+});

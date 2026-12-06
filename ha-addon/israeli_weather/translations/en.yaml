@@ -1,0 +1,23 @@
+configuration:
+  theme: {name: Theme, description: "UI theme (light / dark / auto)."}
+  map: {name: Base map, description: "street / satellite / dark."}
+  lat: {name: Latitude, description: "Initial map centre."}
+  lng: {name: Longitude, description: "Initial map centre."}
+  zoom: {name: Zoom, description: "Initial zoom (3-19)."}
+  rainviewer: {name: RainViewer layer, description: "Global radar on/off."}
+  ims: {name: IMS radar layer, description: "IMS radar (שה\"מ) on/off."}
+  composite: {name: IMS composite layer, description: "IMS composite on/off."}
+  play: {name: Autoplay, description: "Start the animation playing."}
+  city: {name: Forecast place, description: "auto = nearest, or an IMS location id (1 Jerusalem, 3 Haifa, 31 Eilat)."}
+  extra_params: {name: Extra URL params, description: "Any other params, e.g. tools=0&timeline=0&embed=1"}
+  owm_api_key: {name: OpenWeatherMap API key, description: "Optional (free key). Enables the OWM rain/cloud layers. Stays on the server: tiles are proxied."}
+  archive_days: {name: Radar archive (days), description: "Save every IMS radar frame to /data for tuning the nowcast (~11 MB per rainy day). Blank or 0 = off."}
+  https: {name: HTTPS port for dashboards, description: "Serve on port 8443 with the certificate from /ssl, for Webpage cards with their own params. No HA login: keep it LAN-only."}
+  certfile: {name: Certificate file, description: "In /ssl."}
+  keyfile: {name: Key file, description: "In /ssl."}
+  sensors: {name: Rain sensors, description: "Publish the rain entities (rain now / soon / summary) to Home Assistant via MQTT, or REST if no broker."}
+  home_lat: {name: Home latitude, description: "Location for the rain sensors. Blank = use the Home Assistant home location."}
+  home_lon: {name: Home longitude, description: "Location for the rain sensors. Blank = use the Home Assistant home location."}
+  soon_lead_min: {name: Rain soon lead (min), description: "Minutes ahead to look for rain (1-120)."}
+  soon_confidence: {name: Rain soon confidence (%), description: "Minimum confidence to report rain soon (0-100)."}
+  language: {name: Sensor language, description: "Language of the sensor text (en / he)."}

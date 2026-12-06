@@ -1,0 +1,59 @@
+name: Israeli Weather Radar
+version: "1.5.0"
+slug: israeli_weather
+description: Rain radar (RainViewer + IMS) with IMS forecast in the HA sidebar, plus rain sensors (rain now / soon / summary) published to Home Assistant.
+url: https://github.com/Amir-Yu/israeliWeather2day
+arch: [aarch64, amd64, armv7]
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+services:
+  - mqtt:want
+ingress: true
+ingress_port: 8002
+panel_icon: mdi:weather-pouring
+panel_title: Rain radar
+# HTTPS for dashboard Webpage cards (no HA login on this port: keep it LAN-only)
+ports:
+  8443/tcp: 8443
+ports_description:
+  8443/tcp: HTTPS for dashboard cards (needs "https" on)
+map:
+  - type: ssl
+    read_only: true
+  - type: homeassistant_config
+    read_only: false
+# Defaults for the app's URL parameters. Blank = use what the page saved.
+# Precedence: URL params > these options > page's saved settings.
+options:
+  https: false
+  certfile: fullchain.pem
+  keyfile: privkey.pem
+  sensors: true
+  soon_lead_min: 15
+  soon_confidence: 50
+  language: en
+schema:
+  theme: list(light|dark|auto)?
+  map: list(street|satellite|dark)?
+  lat: float?
+  lng: float?
+  zoom: int(3,19)?
+  rainviewer: bool?
+  ims: bool?
+  composite: bool?
+  play: bool?
+  city: str?
+  extra_params: str?
+  owm_api_key: password?
+  archive_days: int(0,365)?
+  https: bool
+  certfile: str
+  keyfile: str
+  sensors: bool
+  home_lat: float?
+  home_lon: float?
+  soon_lead_min: int(1,120)
+  soon_confidence: int(0,100)
+  language: list(en|he)

@@ -1,0 +1,117 @@
+# Israeli Weather Radar
+
+A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a rain nowcast published as Home Assistant entities, a Lovelace card and a notification blueprint.
+
+- **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers.
+- **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary.
+- **Lovelace card** that shows the nowcast on any dashboard.
+- **Blueprint** that sends a phone notification shortly before rain arrives.
+
+## Install
+
+[![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAmir-Yu%2FisraeliWeather2day)
+
+Or add it by hand: Settings, Add-ons, Add-on Store, three-dot menu, Repositories, then add
+`https://github.com/Amir-Yu/israeliWeather2day`. Install **Israeli Weather Radar**, start it and turn on "Show in sidebar".
+
+## Options
+
+| Option | Default | What it does |
+|--------|---------|--------------|
+| `theme`, `map`, `lat`, `lng`, `zoom` | blank | Initial look and map position |
+| `rainviewer`, `ims`, `composite` | blank | Radar layers on/off |
+| `play` | blank | Start the animation playing |
+| `city` | blank | Forecast place: `auto` (nearest) or an IMS location id (1 Jerusalem, 3 Haifa, 31 Eilat) |
+| `extra_params` | blank | Extra page URL params, for example `tools=0&timeline=0&embed=1` |
+| `owm_api_key` | blank | Optional free OpenWeatherMap key for the OWM rain/cloud layers. It stays on the server |
+| `archive_days` | blank | Save IMS radar frames to the add-on's data folder for N days (roughly 11 MB per rainy day). Blank or 0 is off |
+| `https`, `certfile`, `keyfile` | `false` | Serve the page on port 8443 with a certificate from `/ssl`, for dashboard Webpage cards. There is no HA login on this port, so keep it LAN-only |
+| `sensors` | `true` | Publish the rain entities to Home Assistant |
+| `home_lat`, `home_lon` | blank | Location for the sensors. Blank uses the Home Assistant home location |
+| `soon_lead_min` | `15` | How many minutes ahead "rain soon" looks (1-120) |
+| `soon_confidence` | `50` | Minimum confidence in percent for "rain soon" (0-100) |
+| `language` | `en` | `en` or `he`: language of the entity names |
+
+Precedence for the page settings: URL params, then these options, then what the page saved.
+
+## Entities
+
+Published through MQTT (auto-discovered) when an MQTT broker is available, otherwise through the Home Assistant REST API.
+
+| Entity | State |
+|--------|-------|
+| `binary_sensor.rain_radar_raining` | on while it is raining at your location |
+| `binary_sensor.rain_radar_rain_soon` | on when rain is expected within `soon_lead_min` minutes at `soon_confidence` or higher |
+| `sensor.rain_radar_starts_in` | minutes until rain starts (0 while raining) |
+| `sensor.rain_radar_stops_in` | minutes until the rain stops |
+| `sensor.rain_radar_intensity` | `none`, `light`, `moderate` or `heavy` |
+| `sensor.rain_radar_confidence` | percent |
+| `sensor.rain_radar_summary` | one-line headline. Attributes: `detail`, `walk_windows`, `slots`, `source`, `updated`, `ims` |
+
+All entities belong to one device, "Rain radar". The IDs are `<domain>.rain_radar_<key>` with the keys `raining`, `rain_soon`, `starts_in`, `stops_in`, `intensity`, `confidence` and `summary`, whatever the `language` setting.
+
+**How confidence works.** Confidence is the share of the radar echo at the predicted start time (0-100%). Predictions that come only from the forecast model (no radar echo, for example beyond the radar horizon or when radar is down) get a fixed 30%. With the default `soon_confidence` of 50, `rain_soon` therefore fires only from radar. Lower `soon_confidence` to 30 or less to also get model-based heads-ups. `starts_in` is 0 only while it is raining.
+
+**Recorder tip.** `sensor.rain_radar_summary` carries large attributes (about 4 KB every 5 minutes). Exclude it from the recorder to keep the database small:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.rain_radar_summary
+```
+
+The add-on recomputes every 5 minutes (at minute 1, 6, 11, ... past the hour, plus 30 seconds), when a new radar frame is out. The IMS forecast is cached for 30 minutes.
+
+## Lovelace card
+
+The add-on copies the card file to `/config/www/rain-radar/rain-radar-card.js` each time it starts.
+
+1. Settings, Dashboards, three-dot menu, Resources, Add resource.
+2. URL `/local/rain-radar/rain-radar-card.js`, type **JavaScript module**.
+3. Add the card:
+
+```yaml
+type: custom:rain-radar-card
+entity: sensor.rain_radar_summary
+title: Rain
+show_current: true
+show_hourly: true
+show_bars: true
+```
+
+`show_current`, `show_hourly` and `show_bars` default to on, `title` is optional. The card uses the Home Assistant language (English or Hebrew) for its labels.
+
+## Blueprint
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FAmir-Yu%2FisraeliWeather2day%2Fmain%2Fblueprints%2Fautomation%2Frain_heads_up.yaml)
+
+"Rain heads-up" sends a notification when `rain_soon` turns on, and optionally when the rain stops. At most one "rain soon" notice every 30 minutes. Inputs: rain soon sensor, raining sensor, summary sensor, notify services (a list of notify action names such as `notify.mobile_app_<phone>`, one per phone) and "also notify when rain stops".
+
+## Known limits
+
+- The headline and detail text are English only, even with `language: he`. Only the entity names and the card labels are translated.
+- Radar frames are 5-10 minutes old when they arrive. For actions that need to react within 1-5 minutes, use a local rain sensor.
+- One location only (your Home location, or `home_lat`/`home_lon`).
+- The blueprint calls notify actions by name (for example `notify.mobile_app_<phone>`), not notify entities.
+
+## Data sources and request budget
+
+Per install, while the add-on runs (no browser needed):
+
+- **IMS**: about 1 radar list request plus 1-2 radar PNGs every 5 minutes (two after an add-on restart, because the nowcast also loads an older comparison frame), the town forecast once per 30 minutes, and the town list once per 24 hours.
+- **Open-Meteo**: 1 request every 5 minutes. It carries your Home latitude and longitude rounded to 3 decimals (about 100 m). Nothing else is sent: no names, no tokens.
+
+While the map page is open, your browser also loads map tiles and radar images (IMS goes through the add-on's `/proxy-ims`), and calls RainViewer and Open-Meteo. OpenWeatherMap is used only if you set `owm_api_key`, and the key stays on the add-on server.
+
+Credits: [Israel Meteorological Service](https://ims.gov.il) (radar and forecast), [RainViewer](https://www.rainviewer.com), [Open-Meteo](https://open-meteo.com), [OpenWeatherMap](https://openweathermap.org) (optional layers), [Leaflet](https://leafletjs.com) and the map tile providers. This project is not affiliated with any of them; check their terms before heavy use.
+
+## Contributing
+
+Developer notes are in [NOTES.md](NOTES.md). Run the tests with `node --test tests/`.
+
+Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so the app copy in `ha-addon/israeli_weather/app/` is committed. After changing `server.py`, `app.js`, the HTML, `runner/`, `tools/nowcast-core.js` or `card/`, run `ha-addon/sync.sh` (with no argument) to refresh it. `tests/addon-sync.test.js` fails with "run ha-addon/sync.sh" when the copy is stale.
+
+## License
+
+[MIT](LICENSE)

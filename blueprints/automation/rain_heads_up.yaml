@@ -1,0 +1,104 @@
+blueprint:
+  name: Rain heads-up
+  description: >-
+    Sends a phone notification shortly before rain arrives, based on the
+    Rain Radar add-on entities. Optionally also notifies when the rain stops.
+    Rain-soon notifications are throttled to one per 30 minutes;
+    rain-stopped notifications are not throttled.
+  domain: automation
+  author: Amir-Yu
+  source_url: https://github.com/Amir-Yu/israeliWeather2day/blob/main/blueprints/automation/rain_heads_up.yaml
+  homeassistant:
+    min_version: "2024.8.0"
+  input:
+    rain_soon_entity:
+      name: Rain soon sensor
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+      default: binary_sensor.rain_radar_rain_soon
+    raining_entity:
+      name: Raining sensor
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+      default: binary_sensor.rain_radar_raining
+    summary_entity:
+      name: Summary sensor
+      description: State is the headline, attribute "detail" has the details.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+      default: sensor.rain_radar_summary
+    notify_services:
+      name: Notify services
+      description: >-
+        Notify actions to call, for example notify.mobile_app_pixel_8.
+        Add one entry per phone.
+      selector:
+        text:
+          multiple: true
+      default:
+        - notify.notify
+    notify_on_stop:
+      name: Also notify when rain stops
+      selector:
+        boolean:
+      default: false
+
+mode: single
+max_exceeded: silent
+
+variables:
+  summary_entity: !input summary_entity
+  notify_on_stop: !input notify_on_stop
+  detail: "{{ state_attr(summary_entity, 'detail') }}"
+  title: >-
+    {{ 'Rain stopped' if trigger.id == 'stopped' else 'Rain soon' }}
+  msg: >-
+    {% if trigger.id == 'stopped' %}Rain stopped — {{ detail }}{% else %}{{ states(summary_entity) }} — {{ detail }}{% endif %}
+
+trigger:
+  - platform: state
+    id: soon
+    entity_id: !input rain_soon_entity
+    from: "off"
+    to: "on"
+  - platform: state
+    id: stopped
+    entity_id: !input raining_entity
+    from: "on"
+    to: "off"
+
+condition:
+  - condition: or
+    conditions:
+      # Stop notices: only when enabled, never throttled.
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: stopped
+          - condition: template
+            value_template: "{{ notify_on_stop | bool(false) }}"
+      # Soon notices: throttled by requiring rain_soon to have been off 30+ min.
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: soon
+          - condition: template
+            value_template: >-
+              {{ trigger.from_state is none
+                 or (now() - trigger.from_state.last_changed).total_seconds() >= 1800 }}
+
+action:
+  - repeat:
+      for_each: !input notify_services
+      sequence:
+        - action: "{{ repeat.item }}"
+          continue_on_error: true
+          data:
+            title: "{{ title }}"
+            message: "{{ msg }}"
