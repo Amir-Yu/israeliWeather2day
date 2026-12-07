@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.4
+
+- Timeline: my location, refresh radar, previous, play/pause, next and jump to latest are now one centered row in the timeline box. The side panel's action row is gone.
+- Radar and forecast auto-refresh by how old the data is (checked every 30 s and when the tab comes back) instead of a 5-minute timer that browsers throttle in background tabs, so the map no longer gets stuck on a frame hours old. Hung requests time out after 20 s.
+
 ## 1.5.3
 
 - Radar nowcast: rain in different parts of the country can now move in different directions (motion is estimated per ~30 km area instead of once for the whole radar image). Slightly better hits at every lead time in back-tests.
