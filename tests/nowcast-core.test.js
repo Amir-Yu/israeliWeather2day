@@ -95,3 +95,30 @@ test('a missing marker in app.js throws a clear error', () => {
     fs.writeFileSync(f, 'const nothing = 1;\n');
     assert.throws(() => loadNowcast({ appJs: f, imsBase: IMS }), /app\.js changed: can't find/);
 });
+
+test('ncMotion gives each area its own motion (one area moves east, another south)', () => {
+    const NC = loadNowcast({ imsBase: IMS });
+    const n = 470, old = new Float32Array(n * n), now = new Float32Array(n * n);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // Textured (speckled) rain areas, so a shift has a single best match
+    const area = (y0, x0, dy, dx) => {
+        for (let y = y0; y < y0 + 96; y++) for (let x = x0; x < x0 + 96; x++) {
+            if (rnd() < 0.5) { old[y * n + x] = 4; now[(y + dy) * n + x + dx] = 4; }
+        }
+    };
+    area(60, 60, 0, 6);        // north-west area: 6 cells east in 15 min
+    area(300, 300, 6, 0);      // south-east area: 6 cells south in 15 min
+    const m = NC.ncMotion(now, 900, old, 0);
+    assert.ok(m.field, 'per-area field');
+    const at = (y, x) => { const k = Math.floor(y / 24) * m.field.nb + Math.floor(x / 24); return [m.field.vy[k], m.field.vx[k]]; };
+    const [ay, ax] = at(108, 112), [by, bx] = at(348, 348);
+    assert.ok(Math.abs(ay) < 0.05 && Math.abs(ax - 0.4) < 0.05, `NW area moves east: ${ay}, ${ax}`);
+    assert.ok(Math.abs(by - 0.4) < 0.05 && Math.abs(bx) < 0.05, `SE area moves south: ${by}, ${bx}`);
+});
+
+test('ncMotion without an older frame is NC_NO_MOTION', () => {
+    const NC = loadNowcast({ imsBase: IMS });
+    const g = new Float32Array(470 * 470); g[1000] = 4;
+    assert.strictEqual(NC.ncMotion(g, 900, null, 0), NC.NC_NO_MOTION);
+});

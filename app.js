@@ -1696,23 +1696,26 @@
         }
 
         // Best shift (dy, dx) mapping echo of `a` onto `b`, searched within ±R cells at step `step`
-        // around (cy, cx). Score = overlap / union of the echo areas.
-        function ncBestShift(a, b, n, R, step, cy = 0, cx = 0) {
-            let best = { dy: cy, dx: cx, score: -1 };
+        // around (cy, cx). Score = overlap / union of the echo areas; `uni` = union size (how much
+        // echo the score rests on). Only cells of `b` inside box [y0, y1) × [x0, x1) are compared.
+        function ncBestShift(a, b, n, R, step, cy = 0, cx = 0, box = [0, n, 0, n]) {
+            let best = { dy: cy, dx: cx, score: -1, uni: 0 };
             const m = Math.abs(cy) + Math.abs(cx) + R + 1;
+            const y0 = Math.max(m, box[0]), y1 = Math.min(n - m, box[1]);
+            const x0 = Math.max(m, box[2]), x1 = Math.min(n - m, box[3]);
             for (let dy = cy - R; dy <= cy + R; dy += step) {
                 for (let dx = cx - R; dx <= cx + R; dx += step) {
                     let inter = 0, uni = 0;
-                    for (let y = m; y < n - m; y += step) {
+                    for (let y = y0; y < y1; y += step) {
                         const ro = (y - dy) * n - dx, rb = y * n;
-                        for (let x = m; x < n - m; x += step) {
+                        for (let x = x0; x < x1; x += step) {
                             const ea = a[ro + x] > 0, eb = b[rb + x] > 0;
                             if (ea && eb) inter++;
                             if (ea || eb) uni++;
                         }
                     }
                     const score = uni ? inter / uni : 0;
-                    if (score > best.score) best = { dy, dx, score };
+                    if (score > best.score) best = { dy, dx, score, uni };
                 }
             }
             return best;
@@ -1729,25 +1732,88 @@
         // Pure core (testable without a browser; tools/nowcast-eval.js runs it on archived frames).
         // Rain motion in cells per minute between gridOld (tOld) and gridNow (tNow, unix s):
         // coarse search ±24 cells at step 3, then refine ±2 at step 1. {vy:0, vx:0} if unknown.
+        // With `field`, rain in different areas can move differently: the grid is cut into
+        // NC_BLOCK-cell blocks and each block with enough echo gets its own shift, searched within
+        // ±NC_BLOCK_R cells of the overall one; blocks without enough echo keep the overall motion.
         const NC_NO_MOTION = { vy: 0, vx: 0 };
+        const NC_BLOCK = 24;             // block size in cells (~30 km)
+        const NC_BLOCK_R = 6;            // how far a block's shift may differ from the overall one (cells)
+        const NC_BLOCK_MIN = 60;         // echo cells a block needs before its own shift is trusted
+        const NC_BLOCK_SMOOTH = 1;       // neighbour-averaging passes over the block vectors
         function ncMotion(gridNow, tNow, gridOld, tOld) {
             const spanMin = (tNow - tOld) / 60;
             if (!gridOld || spanMin <= 0 || !gridNow.some(v => v > 0)) return NC_NO_MOTION;
             const c = ncBestShift(gridOld, gridNow, NC_G, 24, 3);
             const f = ncBestShift(gridOld, gridNow, NC_G, 2, 1, c.dy, c.dx);
-            return f.score > 0.2 ? { vy: f.dy / spanMin, vx: f.dx / spanMin } : NC_NO_MOTION;
+            if (!(f.score > 0.2)) return NC_NO_MOTION;
+            const motion = { vy: f.dy / spanMin, vx: f.dx / spanMin };
+            if (NC_BLOCK_R <= 0) return motion;
+            // Per-block shifts (window = block + half a block each side, so edges have context)
+            const nb = Math.ceil(NC_G / NC_BLOCK), pad = NC_BLOCK >> 1;
+            let dy = new Float32Array(nb * nb).fill(f.dy), dx = new Float32Array(nb * nb).fill(f.dx);
+            const w = new Float32Array(nb * nb);
+            for (let by = 0; by < nb; by++) {
+                for (let bx = 0; bx < nb; bx++) {
+                    const box = [by * NC_BLOCK - pad, (by + 1) * NC_BLOCK + pad, bx * NC_BLOCK - pad, (bx + 1) * NC_BLOCK + pad];
+                    const bc = ncBestShift(gridOld, gridNow, NC_G, NC_BLOCK_R, 2, f.dy, f.dx, box);
+                    if (bc.uni * 4 < NC_BLOCK_MIN || bc.score <= 0.2) continue;              // step 2 sees ¼ of the cells
+                    const bf = ncBestShift(gridOld, gridNow, NC_G, 1, 1, bc.dy, bc.dx, box);
+                    if (bf.uni < NC_BLOCK_MIN || bf.score <= 0.2) continue;
+                    const k = by * nb + bx;
+                    dy[k] = bf.dy; dx[k] = bf.dx; w[k] = 1;
+                }
+            }
+            if (!w.some(v => v)) return motion;
+            // Smooth: average each block with its neighbours (blocks without echo count as the overall shift)
+            for (let pass = 0; pass < NC_BLOCK_SMOOTH; pass++) {
+                const ny = new Float32Array(nb * nb), nx = new Float32Array(nb * nb);
+                for (let by = 0; by < nb; by++) {
+                    for (let bx = 0; bx < nb; bx++) {
+                        let sy = 0, sx = 0, sw = 0;
+                        for (let j = Math.max(0, by - 1); j <= Math.min(nb - 1, by + 1); j++) {
+                            for (let i = Math.max(0, bx - 1); i <= Math.min(nb - 1, bx + 1); i++) {
+                                const k = j * nb + i, wt = (j === by && i === bx ? 2 : 1) * (w[k] ? 1 : 0.5);
+                                sy += dy[k] * wt; sx += dx[k] * wt; sw += wt;
+                            }
+                        }
+                        ny[by * nb + bx] = sy / sw; nx[by * nb + bx] = sx / sw;
+                    }
+                }
+                dy = ny; dx = nx;
+            }
+            for (let k = 0; k < nb * nb; k++) { dy[k] /= spanMin; dx[k] /= spanMin; }
+            motion.field = { nb, vy: dy, vx: dx };
+            return motion;
+        }
+
+        // Motion (cells/min) at cell (y, x): the overall one, or bilinear between block centres
+        function ncMotionAt(motion, y, x) {
+            const F = motion.field;
+            if (!F) return motion;
+            const fy = Math.min(F.nb - 1, Math.max(0, y / NC_BLOCK - 0.5)), fx = Math.min(F.nb - 1, Math.max(0, x / NC_BLOCK - 0.5));
+            const j = Math.min(F.nb - 2, Math.floor(fy)), i = Math.min(F.nb - 2, Math.floor(fx)), ty = fy - j, tx = fx - i;
+            const at = (A) => (A[j * F.nb + i] * (1 - tx) + A[j * F.nb + i + 1] * tx) * (1 - ty)
+                + (A[(j + 1) * F.nb + i] * (1 - tx) + A[(j + 1) * F.nb + i + 1] * tx) * ty;
+            return { vy: at(F.vy), vx: at(F.vx) };
         }
 
         // 5-min slots for the spot from now until endTime (ms); null if the spot is off the image.
+        // The rain reaching the spot `lead` minutes on is found by tracing the motion backwards from
+        // the spot, 1 minute at a time (so with per-block motion it follows the local flow).
         function ncForecast(gridNow, tNow, motion, lat, lon, endTime) {
             const { x, y } = ncLatLonToCell(lat, lon);
             if (!(x >= 0 && x < NC_G && y >= 0 && y < NC_G)) return null;
             const { vy, vx } = motion;
             const slots = [];
             const startMs = Math.max(tNow * 1000, Math.floor(Date.now() / 300000) * 300000);
+            let py = y, px = x, traced = 0;
             for (let t = startMs; t < endTime; t += 5 * 60000) {
                 const lead = (t + 2.5 * 60000 - tNow * 1000) / 60000;          // minutes past the frame
-                const sy = Math.round(y - vy * lead), sx = Math.round(x - vx * lead);
+                while (traced < lead) {
+                    const dt = Math.min(1, lead - traced), v = ncMotionAt(motion, py, px);
+                    py -= v.vy * dt; px -= v.vx * dt; traced += dt;
+                }
+                const sy = Math.round(py), sx = Math.round(px);
                 const r = 2 + Math.floor(lead / 20);                           // 2–5 cells (~3–7 km)
                 let echo = 0, cells = 0, rate = 0;
                 for (let yy = sy - r; yy <= sy + r; yy++) {

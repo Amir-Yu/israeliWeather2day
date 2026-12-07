@@ -151,14 +151,22 @@ the rain areas was measured (5 frame pairs, rain moving east ~6 km / 10 min).
      colour → rough rate (teal/blue ~1, green ~4, yellow ~12, red ~30 mm/h).
      IMS sometimes publishes the same image twice, so identical frames are skipped.
   2. Motion = the shift that best overlaps old echo onto new (overlap ÷ union), coarse ±24 cells, then refined.
-  3. Rain at the spot in L min ≈ echo now at spot − motion·L, in a neighbourhood that widens with lead
+     Then per area: 24-cell (~30 km) blocks with enough echo get their own shift, searched within ±6 cells
+     of the overall one; blocks without echo keep the overall motion; one pass of neighbour smoothing.
+  3. Rain at the spot in L min = echo now at the point found by tracing the motion field back from the
+     spot for L min (1-min steps, bilinear between block centres), in a neighbourhood that widens with lead
      (2→5 cells). Wet if ≥ 30 % of it has echo. Output is 5-min slots.
 - **After that: Open-Meteo** `minutely_15=precipitation` (15-min slots, keyless). For Israel these are
   smoothed from hourly models, and the models disagree a lot.
 - Back-test 2026-12-06 (21 runs, 1 day): JS motion matched the Python prototype (ENE ~57 km/h, 18 ms).
   Spot accuracy where any method said rain: 76 % / 71 % / 66 % / 61 % at ≤15 / 30 / 45 / 60 min vs.
   63 / 49 / 45 / 40 % for "rain stays put". Only one weather situation so far; re-check on other days.
-- Limits: assumes one motion for the whole image (no growth/decay, no new cells forming); weak edges of
+- Re-check 2026-12-07 (~26 h, 308 forecast times, 592 spots): one motion for the whole image → 69 / 61 / 54 / 49 %
+  vs. 54 / 44 / 45 / 44 % for "rain stays put"; per-area motion → 70 / 63 / 56 / 51 %. Block size 24–60,
+  radius 6–10 and smoothing 0–2 all within ~1 point of each other. Tel Aviv coast is still poor beyond
+  30 min (~20 %, 85 % false alarms): cells that die before landfall, not wrong motion (speed ×0.5…1.25
+  and a lead-dependent wet threshold were tried and didn't help).
+- Limits: no growth/decay, no new cells forming; weak edges of
   radar range (far south, e.g. Eilat) may show dry when it isn't.
 - "Stopped" needs ≥ 30 min dry; walk windows = first dry run ≥ 15 min and ≥ 60 min.
 - Refreshes every 5 min while the card is open (new IMS frame every 5 min).
@@ -203,22 +211,23 @@ It reads the nowcast functions straight out of `app.js`, so it always scores the
 
 ## Home Assistant add-on (sidebar panel over HA's HTTPS)
 
-`ha-addon/israeli_weather/` is a local add-on with **Ingress**. HA proxies it under its own
+`ha-addon/israeli_weather/` is an add-on with **Ingress**, installed from this GitHub repository. HA proxies it under its own
 HTTPS and login at `/api/hassio_ingress/<token>/` and adds a **Rain radar** sidebar entry.
 No separate certificate or open port is needed.
 
 - That's why all app URLs are **relative** (`proxy-ims/...`, not `/proxy-ims/...`). Keep them that way.
 - `server.py` serves the app at `/`, reads `PORT`, and doesn't open a browser when `HEADLESS=1`.
 
-Deploy / update:
-```bash
-ha-addon/sync.sh                     # copy current app files into the add-on
-ha-addon/sync.sh <user>@<ha-host>    # …copy to /addons on HA + update/rebuild (SSH add-on login with sudo)
-```
-Or copy `ha-addon/israeli_weather/` into the `addons` share via the Samba add-on.
-First time: Settings → Add-ons → Add-on Store → ⋮ → Check for updates → "Local add-ons" →
-Israeli Weather Radar → Install → Start → enable "Show in sidebar".
-After changes: bump `version` in `config.yaml` → sync → Rebuild.
+Release (everyone, including the maintainer, updates through HA's add-on store):
+1. `ha-addon/sync.sh` (no argument) to refresh `ha-addon/israeli_weather/app/`, then `node --test tests/`.
+2. Bump `version` in `ha-addon/israeli_weather/config.yaml` and add a `CHANGELOG.md` entry.
+   HA only offers an update when the version goes up.
+3. Commit and push to `main`.
+4. In HA: Add-on Store → ⋮ → Check for updates → the add-on shows the update → Update
+   (HA builds it on the box from the Dockerfile).
+
+First install: add `https://github.com/Amir-Yu/israeliWeather2day` under Add-on Store → ⋮ → Repositories
+(or the button in README.md) → Israeli Weather Radar → Install → Start → enable "Show in sidebar".
 
 ### Controlling the app from HA (add-on 1.1.0+)
 

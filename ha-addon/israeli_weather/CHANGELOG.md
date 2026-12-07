@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+
+- Radar nowcast: rain in different parts of the country can now move in different directions (motion is estimated per ~30 km area instead of once for the whole radar image). Slightly better hits at every lead time in back-tests.
+
 ## 1.5.2
 
 - `language: he` now also translates the sensor text: the summary headline, `detail`, `walk_windows` and the IMS place name. English text is unchanged.
