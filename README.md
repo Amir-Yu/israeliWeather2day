@@ -7,6 +7,15 @@ A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a r
 - **Lovelace card** that shows the nowcast on any dashboard ([separate repo](https://github.com/Amir-Yu/rain-radar-card), installed via HACS).
 - **Blueprint** that sends a phone notification shortly before rain arrives.
 
+![Radar map with IMS and RainViewer layers over Israel](docs/images/map-desktop.jpg)
+
+<table><tr>
+<td width="68%"><img src="docs/images/forecast-desktop.jpg" alt="Forecast panel: current conditions, rain prediction, dry breaks, rain bars and hourly forecast"></td>
+<td width="32%"><img src="docs/images/forecast-mobile.jpg" alt="The same forecast on a phone"></td>
+</tr></table>
+
+*The radar map in the HA sidebar, the forecast panel with the rain prediction, and the same on a phone.*
+
 ## Install
 
 [![Add repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAmir-Yu%2FisraeliWeather2day)
@@ -77,6 +86,8 @@ entity: sensor.rain_radar_summary
 ```
 
 Options (`title`, `show_current`, `show_hourly`, `show_bars`) are in the card's README.
+
+<img src="docs/images/card-dark.png" alt="Rain Radar Card: rain headline, 6-hour rain bars, walk windows, current conditions and next hours" width="380">
 
 ## Blueprint
 
