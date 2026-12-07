@@ -164,10 +164,7 @@
             border-top: 1px solid var(--p-border);
         }
 
-        .control-group.quick-actions {
-            border-top: none;
-            padding-top: 8px;
-        }
+        .controls-body > .control-group:first-child { border-top: none; padding-top: 4px; }
 
         .control-group-title {
             list-style: none;
@@ -250,15 +247,12 @@
 
         .icon-btn:active { transform: scale(0.96); }
 
-        /* Play/Pause is the primary action */
-        #playBtn,
         .icon-btn.active {
             background: var(--accent);
             border-color: var(--accent);
             color: white;
         }
 
-        #playBtn:hover,
         .icon-btn.active:hover { background: var(--accent-hover); }
 
         /* Segmented controls (map type / theme) */
@@ -514,11 +508,11 @@
             width: 420px;
             max-width: calc(100% - 2 * var(--gap));
             display: grid;
-            grid-template-columns: 44px 1fr 44px;
+            grid-template-columns: 1fr;
             grid-template-areas:
-                "info  info  info"
-                "strip strip strip"
-                "prev  play  next";
+                "info"
+                "strip"
+                "ctrl";
             align-items: center;
             row-gap: 10px;
             padding: 12px 14px 10px;
@@ -691,8 +685,15 @@
             height: 28px;
             background: rgba(255, 255, 255, 0.08);
         }
-        #prevFrame { grid-area: prev; justify-self: start; }
-        #nextFrame { grid-area: next; justify-self: end; }
+        .tl-transport {
+            grid-area: ctrl;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+        .nav-arrow:disabled { opacity: 0.35; cursor: default; }
+        .nav-arrow:disabled:hover { background: rgba(255, 255, 255, 0.08); }
         .nav-arrow svg {
             width: 16px;
             height: 16px;
@@ -703,11 +704,9 @@
             stroke-linejoin: round;
         }
         .nav-arrow:hover { background: rgba(255, 255, 255, 0.18); }
-        .nav-arrow.hidden { visibility: hidden; }
+        .nav-arrow.hidden { visibility: hidden; }   /* keeps its slot, so the row never shifts */
 
         .tl-play {
-            grid-area: play;
-            justify-self: center;
             width: 56px;
             height: 30px;
             background: #2e7d32;
@@ -1198,6 +1197,10 @@
         }
 
         @media (max-width: 360px) {
+            /* six transport buttons must fit a 320px phone */
+            .tl-transport { gap: 4px; }
+            .nav-arrow { width: 34px; }
+            .tl-play { width: 46px; }
             .fc-stats dd { font-size: 11px; }
             .fc-stats dt { font-size: 9px; }
             .fc-stats .fc-unit { display: none; }      /* "16 ↓" — the unit moves to the header */
@@ -1243,10 +1246,11 @@
             .fc-rain-axis, .fc-rain-src { display: none; }
             /* timeline: strip on top, then ◀ ⏯ [time + tags] ▶ in one row */
             .time-display {
-                grid-template-columns: 34px 40px 1fr 34px;
+                grid-template-columns: auto minmax(0, max-content);
+                justify-content: center;          /* buttons + time centered as one group */
                 grid-template-areas:
-                    "strip strip strip strip"
-                    "prev  play  info  next";
+                    "strip strip"
+                    "ctrl  info";
                 column-gap: 6px;
                 row-gap: 6px;
                 padding: 8px 10px;
@@ -1255,8 +1259,9 @@
             .tl-info { flex-direction: row; justify-content: center; gap: 8px; }
             #timeText { font-size: 15px; }
             .tl-tags { flex-wrap: nowrap; overflow: hidden; }
-            .nav-arrow { width: 34px; height: 26px; }
+            .nav-arrow { width: 30px; height: 26px; }
             .tl-play { width: 40px; height: 26px; }
+            .tl-transport { gap: 4px; }
             .frame-indicators { height: 14px; }
             .map-tools { top: 88px; }
             .map-tool-btn { width: 32px; height: 32px; min-width: 32px; }
@@ -1291,36 +1296,6 @@
             <kbd title="Press C to show/hide this panel">C</kbd>
         </div>
         <div class="controls-body">
-
-            <!-- Quick actions -->
-            <div class="control-group quick-actions">
-                <div class="action-row">
-                    <button id="playBtn" class="icon-btn" title="Play/Pause (Space)" aria-label="Play or pause">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                        </svg>
-                    </button>
-                    <button id="nowBtn" class="icon-btn" title="Jump to latest frame" aria-label="Jump to latest frame" style="display: none;">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                    </button>
-                    <button id="refreshBtn" class="icon-btn" title="Refresh data" aria-label="Refresh data">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <polyline points="1 20 1 14 7 14"></polyline>
-                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                        </svg>
-                    </button>
-                    <button id="locateBtn" class="icon-btn" title="My location" aria-label="My location">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
-                    </button>
-                </div>
-            </div>
 
             <!-- Radar Layers -->
             <details class="control-group" data-section="layers" open>
@@ -1481,15 +1456,27 @@
         </div>
         <!-- Segmented scrubber: one segment per frame (drag or tap to seek) -->
         <div class="frame-indicators" id="frameIndicators" aria-label="Frames — drag to seek"></div>
-        <button type="button" class="nav-arrow hidden" id="prevFrame" aria-label="Previous frame" title="Previous frame (←)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 5 8 12 15 19"></polyline></svg>
-        </button>
-        <button type="button" class="tl-play" id="tlPlayBtn" aria-label="Play" aria-pressed="false" title="Play/Pause (Space)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-        </button>
-        <button type="button" class="nav-arrow hidden" id="nextFrame" aria-label="Next frame" title="Next frame (→)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 5 16 12 9 19"></polyline></svg>
-        </button>
+        <!-- Transport: every playback/map action in one centered row -->
+        <div class="tl-transport" role="group" aria-label="Playback">
+            <button type="button" class="nav-arrow tl-btn" id="locateBtn" aria-label="My location" title="My location">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+            <button type="button" class="nav-arrow tl-btn" id="refreshBtn" aria-label="Refresh radar data" title="Refresh radar data">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            </button>
+            <button type="button" class="nav-arrow hidden" id="prevFrame" aria-label="Previous frame" title="Previous frame (←)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 5 8 12 15 19"></polyline></svg>
+            </button>
+            <button type="button" class="tl-play" id="tlPlayBtn" aria-label="Play" aria-pressed="false" title="Play/Pause (Space)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            </button>
+            <button type="button" class="nav-arrow hidden" id="nextFrame" aria-label="Next frame" title="Next frame (→)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 5 16 12 9 19"></polyline></svg>
+            </button>
+            <button type="button" class="nav-arrow tl-btn" id="nowBtn" aria-label="Jump to latest frame" title="Jump to latest frame">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 5 13 12 6 19"></polyline><line x1="18" y1="5" x2="18" y2="19"></line></svg>
+            </button>
+        </div>
     </div>
     
     <div class="loading" id="loading">

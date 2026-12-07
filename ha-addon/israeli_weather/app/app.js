@@ -623,7 +623,7 @@
         const ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
 
         function syncPlayButtons() {
-            ['playBtn', 'tlPlayBtn'].forEach(id => {
+            ['tlPlayBtn'].forEach(id => {
                 const btn = document.getElementById(id);
                 if (!btn) return;
                 btn.innerHTML = isPlaying ? ICON_PAUSE : ICON_PLAY;
@@ -631,7 +631,8 @@
                 btn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
                 btn.setAttribute('aria-pressed', String(isPlaying));
             });
-            document.getElementById('nowBtn').style.display = isPlaying ? 'none' : 'flex';
+            // Disabled (not hidden) while playing, so the transport row never shifts
+            document.getElementById('nowBtn').disabled = isPlaying;
             updateNavigationArrows();
         }
 
@@ -1173,7 +1174,6 @@
         const COMPACT_QUERY = window.matchMedia('(max-width: 900px), (max-height: 640px)');
         
         // Event listeners
-        document.getElementById('playBtn').addEventListener('click', toggleAnimation);
         document.getElementById('tlPlayBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleAnimation(); });
         document.getElementById('nowBtn').addEventListener('click', jumpToNow);
         document.getElementById('refreshBtn').addEventListener('click', refreshRadar);
@@ -1502,8 +1502,7 @@
                 if (!isPlaying && timeline.length > 0 && shouldPlay) {
                     toggleAnimation();
                 } else if (!shouldPlay) {
-                    // Show "Jump to Now" button if animation is off
-                    nowBtn.style.display = 'flex';
+                    nowBtn.disabled = false;     // "Jump to latest" is usable while paused
                 }
             }, 1000);
         })();

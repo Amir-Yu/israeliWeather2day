@@ -64,8 +64,10 @@ http://localhost:8002/rain-radar-combined-stable2.html?cal=1
 ## Timeline & cards
 
 - Timeline card: time (+ "Forecast" badge) → active layer tags on their own line → segmented
-  strip (one segment per frame; tap/drag to seek, played frames green) → ◀ ⏯ ▶.
-  On short tiles (≤480px tall) it collapses to one row: ◀ ⏯ time+tags ▶.
+  strip (one segment per frame; tap/drag to seek, played frames green) → one centered row of
+  every action: ◎ my location · ⟳ refresh radar · ◀ · ⏯ · ▶ · ⏭ jump to latest (disabled while playing).
+  The side panel no longer has action buttons. With `?controls=0` everything is still reachable.
+  On short tiles (≤480px tall) it collapses to one row: buttons + time/tags, centered together.
 - Opening the forecast or satellite card collapses the side panel; closing the card restores it,
   unless the panel was moved by hand in between. The saved panel preference isn't changed.
 - Forecast and satellite cards are mutually exclusive and share one slot: top-left, right of the
