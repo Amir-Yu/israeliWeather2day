@@ -471,18 +471,8 @@
             const container = document.getElementById('frameIndicators');
             container.innerHTML = '';
 
-            let lastHour = null;
-
+            // Evenly spaced segments: an unlabeled gap at hour changes read as missing frames
             timeline.forEach((frame, index) => {
-                // Insert a divider between hours
-                const frameHour = new Date(frame.timestamp * 1000).getHours();
-                if (lastHour !== null && frameHour !== lastHour) {
-                    const divider = document.createElement('div');
-                    divider.className = 'frame-dot-divider';
-                    container.appendChild(divider);
-                }
-                lastHour = frameHour;
-
                 const dot = document.createElement('div');
                 dot.className = 'frame-dot';
 
@@ -1859,9 +1849,51 @@
 
         const hhmm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
         // Same, but says "tomorrow" when the time falls after midnight (12 h look-ahead can cross it)
-        const when = d => (d.toDateString() === new Date(Date.now()).toDateString() ? '' : 'tomorrow ') + hhmm(d);
+        // Rain text in each language. The web page uses English; the HA add-on passes its `language` option.
+        // Keep the English strings exactly as they are: HA automations and tests match on them.
+        // Hebrew "about <time>": the ~ goes on the clock time, after "מחר" ("מחר ~09:15", not "~מחר 09:15")
+        const heAbout = t => t.startsWith('מחר ') ? `מחר ~${t.slice(4)}` : `~${t}`;
+        const RAIN_TEXT = {
+            en: {
+                tomorrow: 'tomorrow ', now: 'now',
+                dur: (h, m) => h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`,
+                drizzle: 'drizzle', mm: t => `~${t} mm`,
+                dryAll: hours => `☀️ Dry — no rain in the next ${hours} h`, goodWalk: 'Good time for a walk',
+                startSoon: t => `🌦️ Rain starting soon (~${t})`, dryUntil: t => `☀️ Dry until ~${t}`,
+                lasting: 'lasting', thenRain: 'then rain',
+                leadAtLeast: (lead, t, mm) => `${lead} until at least ${t} · ${mm}`,
+                leadUntil: (lead, t, mm) => `${lead} until ~${t} · ${mm}`,
+                rainAtLeast: t => `🌧️ Rain until at least ${t}`,
+                noBreak: (mm, hours) => `${mm} expected — no dry break in ${hours} h`,
+                dryRest: hours => `then dry for the rest of the next ${hours} h`,
+                dryNext: t => `then dry until ~${t}`, stops: t => `🌧️ Rain stops ~${t}`,
+                window: (from, to, dur, open) => `${from} – ${to}${open ? '+' : ''} (${dur}${open ? '+' : ''})`,
+                nextBreak: 'Next break', break15: '15-min break', break60: '1-hour break',
+                none: hours => `none in the next ${hours} h`,
+            },
+            he: {
+                tomorrow: 'מחר ', now: 'עכשיו',
+                dur: (h, m) => h ? `${h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`}${m ? ` ו־${m} דק׳` : ''}` : `${m} דק׳`,
+                drizzle: 'טפטוף', mm: t => `כ־${t} מ״מ`,
+                dryAll: hours => `☀️ יבש — אין גשם ב־${hours} השעות הקרובות`, goodWalk: 'זמן טוב לצאת',
+                startSoon: t => `🌦️ גשם מתחיל בקרוב (${heAbout(t)})`, dryUntil: t => `☀️ יבש עד ${heAbout(t)}`,
+                lasting: 'נמשך', thenRain: 'ואז גשם',
+                leadAtLeast: (lead, t, mm) => `${lead} לפחות עד ${t} · ${mm}`,
+                leadUntil: (lead, t, mm) => `${lead} עד ${heAbout(t)} · ${mm}`,
+                rainAtLeast: t => `🌧️ גשם לפחות עד ${t}`,
+                noBreak: (mm, hours) => `${mm} צפויים — אין הפסקה יבשה ב־${hours} השעות הקרובות`,
+                dryRest: hours => `ואז יבש עד סוף ${hours} השעות הקרובות`,
+                dryNext: t => `ואז יבש עד ${heAbout(t)}`, stops: t => `🌧️ הגשם ייפסק ${heAbout(t)}`,
+                // An open-ended window reads "from X onward (at least N)" rather than a "+" that RTL would flip
+                window: (from, to, dur, open) => open ? `${from} ואילך (לפחות ${dur})` : `${from} – ${to} (${dur})`,
+                nextBreak: 'ההפסקה הבאה', break15: 'הפסקה של רבע שעה', break60: 'הפסקה של שעה',
+                none: hours => `אין ב־${hours} השעות הקרובות`,
+            },
+        };
+        const rainText = lang => RAIN_TEXT[lang] || RAIN_TEXT.en;
+        const when = (d, L = RAIN_TEXT.en) => (d.toDateString() === new Date(Date.now()).toDateString() ? '' : L.tomorrow) + hhmm(d);
         const slotEnd = s => new Date(s.time.getTime() + s.dur * 60000);
-        const fmtDur = mins => mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}` : `${mins} min`;
+        const fmtDur = (mins, L = RAIN_TEXT.en) => L.dur(mins >= 60 ? Math.floor(mins / 60) : 0, mins >= 60 ? mins % 60 : mins);
 
         // Index of the first slot of a dry run lasting ≥ minMin minutes, searching from `from`; n if none.
         // (A run still dry at the end of the data counts only if it's long enough.)
@@ -1879,37 +1911,37 @@
         // Turn slots into "when does it start / stop" text.
         // A rain spell ends only at a dry break of ≥ 30 min, so a short lull
         // inside a shower isn't reported as "stopped".
-        function describeRain(slots) {
+        function describeRain(slots, lang) {
+            const L = rainText(lang);
+            const when_ = d => when(d, L);
             const n = slots.length;
-            const horizon = when(slotEnd(slots[n - 1]));
+            const horizon = when_(slotEnd(slots[n - 1]));
             const hours = Math.round((slotEnd(slots[n - 1]) - Date.now()) / 3600000);
             const firstWet = from => { const i = slots.findIndex((s, k) => k >= from && s.wet); return i < 0 ? n : i; };
             const mm = (a, b) => {               // total over slots [a, b)
                 const t = slots.slice(a, b).reduce((s, x) => s + x.mm, 0);
-                return t < 0.1 ? 'drizzle' : `~${t.toFixed(1)} mm`;
+                return t < 0.1 ? L.drizzle : L.mm(t.toFixed(1));
             };
 
             if (!slots[0].wet) {
                 // Dry now
                 const start = firstWet(0);
-                if (start >= n) return { headline: `☀️ Dry — no rain in the next ${hours} h`, detail: 'Good time for a walk' };
+                if (start >= n) return { headline: L.dryAll(hours), detail: L.goodWalk };
                 const end = dryRunStart(slots, start, RAIN_MIN_DRY_MIN);
                 const mins = Math.round((slots[start].time - Date.now()) / 60000);
-                const headline = mins <= 20 ? `🌦️ Rain starting soon (~${when(slots[start].time)})`
-                                            : `☀️ Dry until ~${when(slots[start].time)}`;
-                const lead = mins <= 20 ? 'lasting' : 'then rain';
-                const detail = end >= n ? `${lead} until at least ${horizon} · ${mm(start, n)}`
-                                        : `${lead} until ~${when(slots[end].time)} · ${mm(start, end)}`;
+                const headline = mins <= 20 ? L.startSoon(when_(slots[start].time)) : L.dryUntil(when_(slots[start].time));
+                const lead = mins <= 20 ? L.lasting : L.thenRain;
+                const detail = end >= n ? L.leadAtLeast(lead, horizon, mm(start, n))
+                                        : L.leadUntil(lead, when_(slots[end].time), mm(start, end));
                 return { headline, detail };
             }
 
             // Raining now
             const end = dryRunStart(slots, 0, RAIN_MIN_DRY_MIN);
-            if (end >= n) return { headline: `🌧️ Rain until at least ${horizon}`, detail: `${mm(0, n)} expected — no dry break in ${hours} h` };
+            if (end >= n) return { headline: L.rainAtLeast(horizon), detail: L.noBreak(mm(0, n), hours) };
             const next = firstWet(end);
-            const detail = next >= n ? `then dry for the rest of the next ${hours} h`
-                                     : `then dry until ~${when(slots[next].time)}`;
-            return { headline: `🌧️ Rain stops ~${when(slots[end].time)}`, detail };
+            const detail = next >= n ? L.dryRest(hours) : L.dryNext(when_(slots[next].time));
+            return { headline: L.stops(when_(slots[end].time)), detail };
         }
 
         // Dry slots [w.start, w.end) as minutes and "21:00 – 21:15 (15 min)" text; "+" when it runs past the data.
@@ -1919,14 +1951,13 @@
             const toDate = w.end >= n ? slotEnd(slots[n - 1]) : slots[w.end].time;
             return { fromDate, toDate, mins: Math.round((toDate - fromDate) / 300000) * 5 };
         }
-        function fmtDryWindow(slots, w) {
+        function fmtDryWindow(slots, w, L = RAIN_TEXT.en) {
             const n = slots.length;
             const { fromDate, toDate, mins } = dryWindowMins(slots, w);
-            const from = w.start === 0 ? 'now' : when(fromDate);
+            const from = w.start === 0 ? L.now : when(fromDate, L);
             // don't repeat "tomorrow" if the window both starts and ends tomorrow
             const sameDay = w.start > 0 && toDate.toDateString() === fromDate.toDateString();
-            const open = w.end >= n ? '+' : '';
-            return `${from} – ${sameDay ? hhmm(toDate) : when(toDate)}${open} (${fmtDur(mins)}${open})`;
+            return L.window(from, sameDay ? hhmm(toDate) : when(toDate, L), fmtDur(mins, L), w.end >= n);
         }
 
         // Every dry gap, one row each, so no gap in the bars goes unexplained (UI only;
@@ -1964,7 +1995,8 @@
 
         // Walk windows (dog, supermarket, school run, jog): the first dry stretch lasting ≥ 15 min and the first lasting ≥ 1 h.
         // Each is reported from its start to when rain returns. Returns [{ label, text }].
-        function findWalkWindows(slots) {
+        function findWalkWindows(slots, lang) {
+            const L = rainText(lang);
             const n = slots.length;
             const find = minMin => {
                 const start = dryRunStart(slots, 0, minMin);
@@ -1973,14 +2005,14 @@
                 while (end < n && !slots[end].wet) end++;
                 return { start, end };
             };
-            const fmt = w => fmtDryWindow(slots, w);
+            const fmt = w => fmtDryWindow(slots, w, L);
 
             const w15 = find(15), w60 = find(60);
             if (!w15) return [];   // no break at all: the headline already says so
-            if (w60 && w60.start === w15.start) return [{ label: 'Next break', text: fmt(w15) }];
+            if (w60 && w60.start === w15.start) return [{ label: L.nextBreak, text: fmt(w15) }];
             return [
-                { label: '15-min break', text: fmt(w15) },
-                { label: '1-hour break', text: w60 ? fmt(w60) : `none in the next ${Math.round((slotEnd(slots[n - 1]) - Date.now()) / 3600000)} h` },
+                { label: L.break15, text: fmt(w15) },
+                { label: L.break60, text: w60 ? fmt(w60) : L.none(Math.round((slotEnd(slots[n - 1]) - Date.now()) / 3600000)) },
             ];
         }
 

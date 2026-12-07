@@ -7,10 +7,10 @@ const LOCATIONS_TTL = 24 * 60 * 60 * 1000;
 const FORECAST_TTL = 30 * 60 * 1000;
 const NEXT_HOURS = 6;
 
-let locCache = null;               // { at, list }
+const locCache = new Map();        // lang -> { at, list } (place names come in the sensor language)
 const fcCache = new Map();         // town id -> { at, data }
 
-function _resetCache() { locCache = null; fcCache.clear(); }
+function _resetCache() { locCache.clear(); fcCache.clear(); }
 
 function distanceKm(lat1, lon1, lat2, lon2) {
     const R = 6371, rad = Math.PI / 180;
@@ -88,16 +88,19 @@ async function getJson(fetchFn, url, headers) {
     return resp.json();
 }
 
-async function fetchIms(lat, lon, { fetchFn = globalThis.fetch, imsBase, nowMs = Date.now() } = {}) {
+async function fetchIms(lat, lon, { fetchFn = globalThis.fetch, imsBase, nowMs = Date.now(), lang = 'en' } = {}) {
+    const lg = lang === 'he' ? 'he' : 'en';
     const headers = { 'User-Agent': 'Mozilla/5.0', Referer: imsBase + '/' };
     try {
-        if (!locCache || nowMs - locCache.at >= LOCATIONS_TTL) {
-            const json = await getJson(fetchFn, imsBase + '/en/locations_info', headers);
+        let locs = locCache.get(lg);
+        if (!locs || nowMs - locs.at >= LOCATIONS_TTL) {
+            const json = await getJson(fetchFn, `${imsBase}/${lg}/locations_info`, headers);
             const list = parseLocations(json.data);
             if (!list || list.length === 0) throw new Error('empty locations list');
-            locCache = { at: nowMs, list };
+            locs = { at: nowMs, list };
+            locCache.set(lg, locs);
         }
-        const town = nearestTown(locCache.list, lat, lon);
+        const town = nearestTown(locs.list, lat, lon);
         if (!town) return null;
         let fc = fcCache.get(town.id);
         if (!fc || nowMs - fc.at >= FORECAST_TTL) {

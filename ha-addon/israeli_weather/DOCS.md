@@ -12,7 +12,7 @@ Rain radar map in the sidebar, plus rain entities for Home Assistant.
 
 `binary_sensor.rain_radar_raining`, `binary_sensor.rain_radar_rain_soon`, and sensors for minutes until rain starts / stops, intensity, forecast confidence and a rain summary (attributes: `detail`, `walk_windows`, `slots`, `source`, `updated`, `ims`). They update every 5 minutes.
 
-`soon_lead_min` and `soon_confidence` control when "rain soon" turns on. `language` (`en` / `he`) sets the entity names only; headline and detail text stay English.
+`soon_lead_min` and `soon_confidence` control when "rain soon" turns on. `language` (`en` / `he`) sets the language of the entity names, the summary headline, the `detail` and `walk_windows` text, and the IMS place name.
 
 **How confidence works.** Confidence is the share of the radar echo at the predicted start time (0-100%). Predictions that come only from the forecast model (no radar echo, for example beyond the radar horizon or when radar is down) get a fixed 30%. With the default `soon_confidence` of 50, `rain_soon` therefore fires only from radar. Lower `soon_confidence` to 30 or less to also get model-based heads-ups. `starts_in` is 0 only while it is raining.
 

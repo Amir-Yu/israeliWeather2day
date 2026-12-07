@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- `language: he` now also translates the sensor text: the summary headline, `detail`, `walk_windows` and the IMS place name. English text is unchanged.
+
 ## 1.5.1
 
 - The dashboard card moved to its own HACS repository (Amir-Yu/rain-radar-card). The add-on no longer copies it into `/config/www` and no longer needs write access to the HA config folder.

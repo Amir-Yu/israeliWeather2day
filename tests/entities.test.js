@@ -114,3 +114,21 @@ test('starts_in is at least 1 while not raining (rounds to 0)', () => {
     assert.strictEqual(s.raining, false);
     assert.strictEqual(s.starts_in, 1);
 });
+
+test('language he: summary, detail and walk windows in Hebrew; en unchanged', () => {
+    // raining for 30 min, then dry
+    const wet = {}; for (let i = 0; i < 6; i++) wet[i] = { frac: 1 };
+    const en = run(build(wet));
+    const enDefault = run(build(wet), { opts: { lang: 'en' } });
+    assert.deepStrictEqual(enDefault, en);
+    assert.match(en.summary, /^🌧️ Rain stops ~/);
+    const he = run(build(wet), { opts: { lang: 'he' } });
+    assert.match(he.summary, /^🌧️ הגשם ייפסק ~\d\d:\d\d$/);
+    assert.match(he.attributes.detail, /^ואז יבש/);
+    assert.ok(he.attributes.walk_windows.length > 0);
+    for (const w of he.attributes.walk_windows) {
+        assert.doesNotMatch(w.label + w.text, /[A-Za-z]/, 'no English left: ' + w.label + ' ' + w.text);
+    }
+    // numbers (states) are language-independent
+    assert.deepStrictEqual([he.raining, he.stops_in, he.starts_in], [en.raining, en.stops_in, en.starts_in]);
+});

@@ -106,3 +106,20 @@ test('fetchIms does not cache an empty forecast', async () => {
     assert.strictEqual(calls.filter(u => u.includes('/forecast_data')).length, 2, 'forecast refetched');
     assert.strictEqual(r.place, 'Jerusalem');
 });
+
+test('fetchIms lang he: Hebrew place names, location cache kept per language', async () => {
+    ims._resetCache();
+    const heLocations = { data: Object.fromEntries(Object.entries(locations.data).map(([k, l]) => [k, { ...l, name: l.lid === '1' ? 'ירושלים' : l.name }])) };
+    const calls = [];
+    const fetchFn = async url => {
+        calls.push(url);
+        const body = url.includes('/he/locations_info') ? heLocations : url.includes('/locations_info') ? locations : forecast;
+        return { ok: true, status: 200, json: async () => body };
+    };
+    const he = await ims.fetchIms(31.78, 35.2, { fetchFn, imsBase: BASE, nowMs: NOW, lang: 'he' });
+    assert.strictEqual(he.place, 'ירושלים');
+    assert.ok(calls.includes(BASE + '/he/locations_info'));
+    assert.ok(calls.some(u => u.endsWith('/en/forecast_data/1')), 'forecast data stays /en/ (codes are language-free)');
+    const en = await ims.fetchIms(31.78, 35.2, { fetchFn, imsBase: BASE, nowMs: NOW + 60000 });
+    assert.strictEqual(en.place, 'Jerusalem', 'switching back to en does not serve cached Hebrew names');
+});

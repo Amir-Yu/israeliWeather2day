@@ -97,7 +97,7 @@ Options (`title`, `show_current`, `show_hourly`, `show_bars`) are in the card's 
 
 ## Known limits
 
-- The headline and detail text are English only, even with `language: he`. Only the entity names and the card labels are translated.
+- With `language: he` the sensor text (summary, detail, walk windows, place name) is in Hebrew. The `intensity` states (`none`/`light`/`moderate`/`heavy`) stay English because automations match on them.
 - Radar frames are 5-10 minutes old when they arrive. For actions that need to react within 1-5 minutes, use a local rain sensor.
 - One location only (your Home location, or `home_lat`/`home_lon`).
 - The blueprint calls notify actions by name (for example `notify.mobile_app_<phone>`), not notify entities.

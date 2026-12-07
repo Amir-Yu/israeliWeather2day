@@ -28,10 +28,10 @@ async function runOnce({ NC, fetchFn, home, publisher, opts = {}, nowMs = Date.n
             return { ok: false, source: 'no data' };
         }
         let ims = null;
-        try { ims = await fetchIms(home.lat, home.lon, { fetchFn: globalThis.fetch, imsBase: IMS_BASE, nowMs }); }
+        try { ims = await fetchIms(home.lat, home.lon, { fetchFn: globalThis.fetch, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
         catch (e) { ims = null; }
         const states = computeStates(NC, res, ims, nowMs, {
-            soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence
+            soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang
         });
         if (opts.dryRun) process.stdout.write(JSON.stringify(states, null, 2) + '\n');
         else if (publisher) await publisher.publish(states);
@@ -116,12 +116,13 @@ async function main() {
     };
 
     const fetchFn = browserFetch(globalThis.fetch.bind(globalThis));
+    const lang = options.language === 'he' ? 'he' : 'en';
     const opts = {
         soon_lead_min: options.soon_lead_min ?? 15,
         soon_confidence: options.soon_confidence ?? 50,
+        lang,
         dryRun
     };
-    const lang = options.language === 'he' ? 'he' : 'en';
     const version = process.env.ADDON_VERSION || 'dev';
 
     let home;

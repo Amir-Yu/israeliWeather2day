@@ -10,7 +10,7 @@ function intensityOf(rateMmH) {
     return 'heavy';
 }
 
-function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence = 50 } = {}) {
+function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence = 50, lang = 'en' } = {}) {
     if (!res) return null;
     const slots = res.slots || [];
     const firstWet = slots.findIndex(s => s.wet);
@@ -32,7 +32,7 @@ function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence =
     const intensity = start ? intensityOf(start.mm * 60 / start.dur) : 'none';
     const rain_soon = starts_in !== null && starts_in <= soonLeadMin && confidence >= soonConfidence;
 
-    const { headline, detail } = NC.describeRain(slots);
+    const { headline, detail } = NC.describeRain(slots, lang);   // text in the add-on's `language`
     const horizon = nowMs + HORIZON_MIN * 60000;
     const attrSlots = slots.filter(s => s.time.getTime() < horizon).map(s => {
         const o = { time: s.time.toISOString(), dur: s.dur, mm: s.mm, wet: s.wet, src: s.src };
@@ -45,7 +45,7 @@ function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence =
         summary: String(headline == null ? '' : headline).slice(0, 255),
         attributes: {
             detail,
-            walk_windows: NC.findWalkWindows(slots),
+            walk_windows: NC.findWalkWindows(slots, lang),
             slots: attrSlots,
             source: res.radarOk ? 'radar+model' : 'model only',
             updated: new Date(nowMs).toISOString(),
