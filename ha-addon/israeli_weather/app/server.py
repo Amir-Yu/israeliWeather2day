@@ -19,6 +19,23 @@ HEADLESS = os.environ.get("HEADLESS") == "1"
 DIR = os.path.dirname(os.path.abspath(__file__))
 FILE = "rain-radar-combined-stable2.html"
 
+
+def load_dotenv(path=os.path.join(DIR, ".env")):
+    """Local dev: KEY=value lines from a gitignored .env (e.g. OWM_API_KEY).
+    Real environment variables win. Not used by the add-on (it has options)."""
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+    except OSError:
+        pass
+
+
+load_dotenv()
+
 # Home Assistant add-on: the Configuration tab is written to this file.
 OPTIONS_FILE = os.environ.get("OPTIONS_FILE", "/data/options.json")
 HTTPS_PORT = int(os.environ.get("HTTPS_PORT", "8443"))

@@ -126,6 +126,8 @@
         let isPlaying = false;
         let animationInterval = null;
         let autoRefreshInterval = null;
+        let lastRadarFetch = 0;          // wall-clock ms of the last successful radar fetch
+        let radarRefreshInFlight = null; // the running refreshRadar() promise, so calls don't overlap
         let animationPosition = 0;
         let rainviewerOpacity = 0.7;
         let imsOpacity = 0.7;
@@ -243,7 +245,8 @@
         // Fetch RainViewer data
         async function fetchRainViewerData() {
             try {
-                const response = await fetch(RAINVIEWER_API);
+                // Timeout: a hung request would otherwise block every later refresh
+                const response = await fetch(RAINVIEWER_API, { signal: AbortSignal.timeout(20000) });
                 const data = await response.json();
                 return { type: 'rainviewer', data };
             } catch (error) {
@@ -255,7 +258,7 @@
         // Fetch IMS radar data from ims.gov.il/en/radar_satellite/1
         async function fetchIMSData() {
             try {
-                const response = await fetch(IMS_RADAR_API);
+                const response = await fetch(IMS_RADAR_API, { signal: AbortSignal.timeout(20000) });
                 const json = await response.json();
                 const types = json.data.types;
                 return {
@@ -445,6 +448,8 @@
                     if (imsCompositeEnabled) addIMSCompositeLayers(results[1].composite);
                 }
                 
+                if (results.some(Boolean)) lastRadarFetch = Date.now();
+
                 timeline = getCombinedTimeline();
                 if (timeline.length > 0) {
                     createFrameIndicators(timeline);
@@ -685,32 +690,51 @@
         }
         
         // Refresh radar data
-        async function refreshRadar() {
-            const wasPlaying = isPlaying;
-            if (wasPlaying) toggleAnimation();
-            
-            await fetchRadarData();
-            
-            if (wasPlaying) {
-                const timeline = getCombinedTimeline();
-                if (timeline.length > 0) toggleAnimation();
-            }
+        function refreshRadar() {
+            if (radarRefreshInFlight) return radarRefreshInFlight;
+            radarRefreshInFlight = (async () => {
+                const wasPlaying = isPlaying;
+                if (wasPlaying) toggleAnimation();
+
+                await fetchRadarData();
+
+                if (wasPlaying) {
+                    const timeline = getCombinedTimeline();
+                    if (timeline.length > 0) toggleAnimation();
+                }
+            })().finally(() => { radarRefreshInFlight = null; });
+            return radarRefreshInFlight;
         }
-        
+
+        // Refresh only when the shown data is older than AUTO_REFRESH_INTERVAL.
+        // Goes by wall-clock time, not timer ticks: browsers throttle or freeze timers in
+        // background tabs and while the computer sleeps, so a plain 5-min setInterval
+        // could leave the page on an hours-old frame.
+        function refreshRadarIfStale() {
+            // No timer = auto-refresh is off, or startup hasn't finished restoring settings yet
+            if (!autoRefreshInterval || document.hidden) return;
+            if (Date.now() - lastRadarFetch >= AUTO_REFRESH_INTERVAL) refreshRadar();
+        }
+
         // Setup auto-refresh
         function setupAutoRefresh() {
             const checkbox = document.getElementById('autoRefresh');
             store.setItem('autoRefresh', checkbox.checked);
-            
+
             if (autoRefreshInterval) {
                 clearInterval(autoRefreshInterval);
                 autoRefreshInterval = null;
             }
-            
+
             if (checkbox.checked) {
-                autoRefreshInterval = setInterval(refreshRadar, AUTO_REFRESH_INTERVAL);
+                autoRefreshInterval = setInterval(refreshRadarIfStale, 30 * 1000);
+                refreshRadarIfStale();   // turning it back on after a while catches up right away
             }
         }
+        // Coming back to the tab / waking the computer / reconnecting: catch up at once
+        document.addEventListener('visibilitychange', refreshRadarIfStale);
+        window.addEventListener('pageshow', refreshRadarIfStale);
+        window.addEventListener('online', refreshRadarIfStale);
         
         // Update opacity
         function updateRainviewerOpacity(value) {
@@ -2095,8 +2119,20 @@
                 loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null),
             ]);
             if (req !== forecastRequest) return;   // a newer city was requested meanwhile
+            if (data || rain) forecastLoadedAt = Date.now();
             renderForecast(data);
             renderRainNowcast(rain);
+        }
+
+        // Auto-refresh of the open forecast card. Goes by wall-clock age, not timer ticks:
+        // timers are throttled/frozen in background tabs and during sleep (same as the radar).
+        let forecastLoadedAt = 0;
+        const FORECAST_REFRESH_MS = 5 * 60 * 1000;   // radar: new frame every 5 min
+        function refreshForecastIfStale() {
+            if (!forecastVisible || document.hidden) return;
+            if (Date.now() - forecastLoadedAt < FORECAST_REFRESH_MS) return;
+            forecastLoadedAt = Date.now();             // one attempt per period, even while it's in flight
+            loadForecast({ fresh: true });             // revalidate: an HTTP-cached copy could be old
         }
 
         // ── Refresh button: new location fix (auto mode) + fresh data → recalculated odds ──
@@ -2427,7 +2463,16 @@
             // Refresh while open; loadSatFrames skips the fetch if the data is still fresh
             setInterval(() => { if (satVisible) loadSatFrames(); }, SAT_REFRESH_MS);
             // Keep the rain start/stop times current while the forecast card stays open (radar updates every 5 min)
-            setInterval(() => { if (forecastVisible && !document.hidden) loadForecast(); }, 5 * 60 * 1000);   // radar: new frame every 5 min
+            setInterval(refreshForecastIfStale, 30 * 1000);
+            // Back to the tab / woke up / reconnected: catch up at once (both check staleness themselves)
+            const catchUpPanels = () => {
+                if (document.hidden) return;
+                refreshForecastIfStale();
+                if (satVisible) loadSatFrames();
+            };
+            document.addEventListener('visibilitychange', catchUpPanels);
+            window.addEventListener('pageshow', catchUpPanels);
+            window.addEventListener('online', catchUpPanels);
 
             if (satVisible && forecastVisible) {
                 satVisible = false;               // restored both (or ?fc=1&sat=1): forecast wins
