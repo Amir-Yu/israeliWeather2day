@@ -5,7 +5,7 @@ Rain radar map in the sidebar, plus rain entities for Home Assistant.
 ## Setup
 
 1. Start the add-on and turn on "Show in sidebar".
-2. Optional: set `owm_api_key` (free OpenWeatherMap key) for the extra layers.
+2. Optional: set `owm_api_key` (free OpenWeatherMap key) for the extra layers. Each map tile is one API call; the add-on caches tiles for 10 minutes and makes at most `owm_rate_limit` calls per minute (default 25). Over that, tiles show empty for a minute. If another app uses the same key, keep the total under the free plan's 60 per minute.
 3. For the rain entities, keep `sensors` on. They use MQTT when a broker is available, otherwise the REST API. Set `home_lat` / `home_lon` or leave blank for your Home location.
 
 ## Entities

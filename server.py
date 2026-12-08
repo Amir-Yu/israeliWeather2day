@@ -4,6 +4,7 @@ import socketserver
 import threading
 import webbrowser
 import os
+import urllib.error
 import urllib.request
 import http.cookiejar
 import json
@@ -84,6 +85,60 @@ PROXY_ROUTES = {
 # Key from the add-on option "owm_api_key" or the OWM_API_KEY env var; blank = layers hidden.
 OWM_API_KEY = (load_options().get("owm_api_key") or os.environ.get("OWM_API_KEY") or "").strip()
 OWM_TILE = re.compile(r"^/proxy-owm/(precipitation_new|clouds_new)/\d{1,2}/\d{1,7}/\d{1,7}\.png$")
+# Every tile is one OWM API call (free plan: 60/min per key, then the key gets blocked).
+# Cap per instance; keep the sum of all instances sharing a key under 60.
+OWM_RATE_LIMIT = int(load_options().get("owm_rate_limit") or os.environ.get("OWM_RATE_LIMIT") or 25)
+OWM_TILE_TTL = 600  # OWM's layers change about every 10 minutes
+# 1x1 transparent PNG, served instead of a tile when over the cap (Leaflet stretches it).
+EMPTY_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082"
+)
+
+
+class OwmTiles:
+    """Cache and rate limit for OWM tile calls. get(path) → (body, content_type, max_age).
+    Cached tiles are reused for `ttl` seconds; at most `limit` upstream calls per
+    60 s; after a 429 from OWM, no calls for `backoff` seconds. Over the cap or
+    backing off: an empty tile the browser keeps for a minute."""
+
+    def __init__(self, fetch_tile, limit, ttl=OWM_TILE_TTL, max_tiles=1000, backoff=600, clock=time.monotonic):
+        self.fetch_tile, self.limit, self.ttl = fetch_tile, limit, ttl
+        self.max_tiles, self.backoff, self.clock = max_tiles, backoff, clock
+        self.cache = {}  # path → (fetched_at, body, content_type)
+        self.calls = []  # times of upstream calls in the last 60 s
+        self.blocked_until = 0.0
+        self.lock = threading.Lock()
+
+    def get(self, path):
+        with self.lock:
+            now = self.clock()
+            hit = self.cache.get(path)
+            if hit and now - hit[0] < self.ttl:
+                return hit[1], hit[2], max(1, int(self.ttl - (now - hit[0])))
+            self.calls = [t for t in self.calls if now - t < 60]
+            if now < self.blocked_until or len(self.calls) >= self.limit:
+                return EMPTY_PNG, "image/png", 60
+            self.calls.append(now)
+        try:
+            body, ctype = self.fetch_tile(path)
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                with self.lock:
+                    self.blocked_until = self.clock() + self.backoff
+                print(f"OWM: 429 too many requests, no tile calls for {self.backoff // 60} min")
+            raise
+        with self.lock:
+            now = self.clock()
+            if len(self.cache) >= self.max_tiles:
+                self.cache = {p: v for p, v in self.cache.items() if now - v[0] < self.ttl}
+                while len(self.cache) >= self.max_tiles:  # all still fresh: drop the oldest
+                    del self.cache[min(self.cache, key=lambda p: self.cache[p][0])]
+            self.cache[path] = (now, body, ctype)
+        return body, ctype, self.ttl
+
+
+OWM = OwmTiles(lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY), OWM_RATE_LIMIT)
 
 # Only these files are served (not NOTES, backups, the archive…)
 STATIC_FILES = {"/" + FILE, "/app.js"}
@@ -165,7 +220,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         # Dev server: make the browser revalidate local files every load, so
         # edits to app.js / the HTML show up without a hard refresh.
-        self.send_header("Cache-Control", "no-cache")
+        # OWM tiles are the exception: each refetch is an API call, so the browser keeps them.
+        max_age = getattr(self, "_max_age", None)
+        self.send_header("Cache-Control", f"max-age={max_age}" if max_age else "no-cache")
+        self._max_age = None  # keep-alive: the same handler serves the next request
         super().end_headers()
 
     def log_message(self, fmt, *args):
@@ -211,8 +269,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not (OWM_API_KEY and OWM_TILE.match(path)):
                 self.send_error(404)
                 return
-            self.path = path[len("/proxy-owm"):] + "?appid=" + OWM_API_KEY
-            self._proxy("/", "https://tile.openweathermap.org/map")
+            try:
+                body, ctype, max_age = OWM.get(path[len("/proxy-owm"):])
+            except Exception as e:
+                self.send_error(502, type(e).__name__)  # no upstream URL (holds the key) in errors
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self._max_age = max_age
+            self.end_headers()
+            self.wfile.write(body)
             return
         if path not in STATIC_FILES:
             self.send_error(404)

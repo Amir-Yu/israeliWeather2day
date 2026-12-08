@@ -33,6 +33,7 @@ Or add it by hand: Settings, Add-ons, Add-on Store, three-dot menu, Repositories
 | `city` | blank | Forecast place: `auto` (nearest) or an IMS location id (1 Jerusalem, 3 Haifa, 31 Eilat) |
 | `extra_params` | blank | Extra page URL params, for example `tools=0&timeline=0&embed=1` |
 | `owm_api_key` | blank | Optional free OpenWeatherMap key for the OWM rain/cloud layers. It stays on the server |
+| `owm_rate_limit` | `25` | Most OpenWeatherMap tile calls per minute from this add-on. Each map tile is one call; the free plan blocks the key above 60 per minute, so keep the total of everything using the key under 60. Tiles are cached for 10 minutes |
 | `archive_days` | blank | Save IMS radar frames to the add-on's data folder for N days (roughly 11 MB per rainy day). Blank or 0 is off |
 | `https`, `certfile`, `keyfile` | `false` | Serve the page on port 8443 with a certificate from `/ssl`, for dashboard Webpage cards. There is no HA login on this port, so keep it LAN-only |
 | `sensors` | `true` | Publish the rain entities to Home Assistant |

@@ -7,6 +7,8 @@ python3 server.py
 # Opens http://localhost:8002/rain-radar-combined-stable2.html
 OWM_API_KEY=<your key> python3 server.py   # optional: OpenWeatherMap layers (key stays server-side)
 # …or put OWM_API_KEY=<your key> in a git-ignored .env next to server.py (read at startup)
+# OWM_RATE_LIMIT=25 (default): max OWM tile calls per minute from this server. The free key is
+# blocked above 60/min across every instance using it. Tiles are cached 10 min in memory.
 ```
 Personal deployment details (hosts etc.) live in `NOTES.local.md`, which is git-ignored.
 

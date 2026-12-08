@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.5
+
+- OpenWeatherMap layers make far fewer API calls. Each tile is one call, and every page load used to fetch all of them again. Tiles are now cached on the server and in the browser for 10 minutes, and the add-on makes at most `owm_rate_limit` calls per minute (default 25). Over the cap, tiles show empty for a minute. After a "too many requests" answer from OWM, it stops calling for 10 minutes.
+
 ## 1.5.4
 
 - Timeline: my location, refresh radar, previous, play/pause, next and jump to latest are now one centered row in the timeline box. The side panel's action row is gone.

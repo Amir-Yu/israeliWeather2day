@@ -11,6 +11,7 @@ configuration:
   city: {name: Forecast place, description: "auto = nearest, or an IMS location id (1 Jerusalem, 3 Haifa, 31 Eilat)."}
   extra_params: {name: Extra URL params, description: "Any other params, e.g. tools=0&timeline=0&embed=1"}
   owm_api_key: {name: OpenWeatherMap API key, description: "Optional (free key). Enables the OWM rain/cloud layers. Stays on the server: tiles are proxied."}
+  owm_rate_limit: {name: OpenWeatherMap calls per minute, description: "Cap on OWM tile calls from this add-on (default 25). The free plan blocks a key above 60 per minute, counting every app that uses it."}
   archive_days: {name: Radar archive (days), description: "Save every IMS radar frame to /data for tuning the nowcast (~11 MB per rainy day). Blank or 0 = off."}
   https: {name: HTTPS port for dashboards, description: "Serve on port 8443 with the certificate from /ssl, for Webpage cards with their own params. No HA login: keep it LAN-only."}
   certfile: {name: Certificate file, description: "In /ssl."}
