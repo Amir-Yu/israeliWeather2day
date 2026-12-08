@@ -1,10 +1,12 @@
 # Israeli Weather Radar
 
-A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a rain nowcast published as Home Assistant entities, a Lovelace card and a notification blueprint.
+A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a rain nowcast published as Home Assistant entities, two Lovelace cards and a notification blueprint.
 
 - **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers.
 - **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary.
-- **Lovelace card** that shows the nowcast on any dashboard ([separate repo](https://github.com/Amir-Yu/rain-radar-card), installed via HACS).
+- **Lovelace cards** ([separate repo](https://github.com/Amir-Yu/rain-radar-card), one HACS install):
+  - **Rain Radar**: the nowcast on any dashboard.
+  - **Rain Radar Map**: the live radar map in a dashboard tile, through HA's login, for every user (admin or not).
 - **Blueprint** that sends a phone notification shortly before rain arrives.
 
 ![Radar map with IMS and RainViewer layers over Israel](docs/images/map-desktop.jpg)
@@ -35,7 +37,7 @@ Or add it by hand: Settings, Add-ons, Add-on Store, three-dot menu, Repositories
 | `owm_api_key` | blank | Optional free OpenWeatherMap key for the OWM rain/cloud layers. It stays on the server |
 | `owm_rate_limit` | `25` | Most OpenWeatherMap tile calls per minute from this add-on. Each map tile is one call; the free plan blocks the key above 60 per minute, so keep the total of everything using the key under 60. Tiles are cached for 10 minutes |
 | `archive_days` | blank | Save IMS radar frames to the add-on's data folder for N days (roughly 11 MB per rainy day). Blank or 0 is off |
-| `https`, `certfile`, `keyfile` | `false` | Serve the page on port 8443 with a certificate from `/ssl`, for dashboard Webpage cards. There is no HA login on this port, so keep it LAN-only |
+| `https`, `certfile`, `keyfile` | `false` | Serve the page on port 8443 with a certificate from `/ssl`, for dashboard Webpage cards. There is no HA login on this port, so keep it LAN-only. The Rain Radar Map card doesn't need it |
 | `sensors` | `true` | Publish the rain entities to Home Assistant |
 | `home_lat`, `home_lon` | blank | Location for the sensors. Blank uses the Home Assistant home location |
 | `soon_lead_min` | `15` | How many minutes ahead "rain soon" looks (1-120) |
@@ -73,9 +75,9 @@ recorder:
 
 The add-on recomputes every 5 minutes (at minute 1, 6, 11, ... past the hour, plus 30 seconds), when a new radar frame is out. The IMS forecast is cached for 30 minutes.
 
-## Lovelace card
+## Lovelace cards
 
-The dashboard card lives in its own repository, **[Amir-Yu/rain-radar-card](https://github.com/Amir-Yu/rain-radar-card)**, and installs through HACS like any other card:
+The dashboard cards live in their own repository, **[Amir-Yu/rain-radar-card](https://github.com/Amir-Yu/rain-radar-card)**, and installs through HACS like any other card:
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Amir-Yu&repository=rain-radar-card&category=plugin)
 
