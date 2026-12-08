@@ -28,7 +28,8 @@ const calMode = new URLSearchParams(window.location.search).has('cal');
 //   • side panel starts collapsed
 // Optional params (also work without embed): panel=0|1, controls=0 (no side panel),
 // tools=0 (no forecast/satellite buttons), theme=light|dark|auto, play=0|1,
-// fc=0|1 (forecast card), sat=0|1 (satellite viewer), timeline=0 (start collapsed).
+// fc=0|1 (forecast card), sat=0|1 (satellite viewer), timeline=0 (start collapsed),
+// tl=compact|stacked|row|minimal (timeline layout in short tiles), time=relative|time|date.
 const pageParams = new URLSearchParams(window.location.search);
 const EMBED = pageParams.has('embed') && pageParams.get('embed') !== '0';
 const flagParam = (name) => pageParams.has(name) ? pageParams.get(name) !== '0' : null;
@@ -67,6 +68,11 @@ if (EMBED) document.documentElement.classList.add('embed');
 if (flagParam('controls') === false) document.documentElement.classList.add('no-controls');
 if (flagParam('tools') === false) document.documentElement.classList.add('no-tools');
 if (flagParam('timeline') === false) document.getElementById('timeDisplay').classList.add('collapsed');
+// Timeline layout in small tiles, and which time label to show (see style.css)
+const tlLayout = pageParams.get('tl');
+document.documentElement.classList.add('tl-' + (['compact', 'stacked', 'row', 'minimal'].includes(tlLayout) ? tlLayout : 'compact'));
+const timeFormat = pageParams.get('time');
+if (['relative', 'time', 'date'].includes(timeFormat)) document.documentElement.classList.add('time-' + timeFormat);
 
 // Non-blocking message (alert() is hostile inside an embedded iframe)
 let toastTimer;

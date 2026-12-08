@@ -577,6 +577,8 @@ body.dark-theme .styled-select {
     text-overflow: ellipsis;
 }
 
+.tl-rel { display: none; }
+
 .tl-badge {
     padding: 2px 8px;
     border-radius: 10px;
@@ -1231,21 +1233,55 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
     .fc-rain { margin-bottom: 4px; }
     .fc-rain-bars { height: 16px; }
     .fc-rain-axis, .fc-rain-src { display: none; }
-    /* timeline: strip on top, then ◀ ⏯ [time + tags] ▶ in one row */
+    /* Timeline in tiles: ?tl=compact (default) | stacked | row | minimal, set as html.tl-* */
     .time-display {
+        column-gap: 8px;
+        row-gap: 6px;
+        padding: 8px 10px;
+        bottom: calc(22px + var(--safe-b));
+        width: min(560px, calc(100% - 2 * var(--gap)));
+        max-width: calc(100% - 2 * var(--gap));
+    }
+    .tl-info { flex-direction: row; justify-content: center; gap: 8px; }
+    #timeText { font-size: 15px; flex: none; }   /* the time never shrinks */
+    /* "−10 min" instead of "Dec 8, 19:30" (full date on hover); "+20 min" already says forecast */
+    #timeText .tl-time, #timeText .tl-badge { display: none; }
+    #timeText .tl-rel { display: inline; }
+    /* Tags get the space left over, one row high: a chip that doesn't fit whole wraps onto
+       the hidden second row instead of being cut ("IMS com…"). The zero-width ::before lets
+       even the first chip wrap away. */
+    .tl-tags { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-start;
+               height: 18px; overflow: hidden; align-self: center; }
+    .tl-tags::before { content: ''; height: 18px; margin-inline-end: -6px; }
+
+    /* compact / minimal:  [time ▬▬▬▬▬▬ strip]  /  [   buttons   ]   (no tags) */
+    html.tl-compact .time-display, html.tl-minimal .time-display {
+        grid-template-columns: max-content minmax(0, 1fr);
+        grid-template-areas:
+            "info strip"
+            "ctrl ctrl";
+    }
+    html.tl-compact .tl-tags, html.tl-minimal .tl-tags { display: none; }
+    /* steady width, so the strip doesn't jump between "Now" and "−25 min" while playing */
+    html.tl-compact .tl-info, html.tl-minimal .tl-info { min-width: 66px; justify-content: flex-start; }
+    html.tl-minimal #locateBtn, html.tl-minimal #refreshBtn, html.tl-minimal #nowBtn { display: none; }
+
+    /* stacked: [time + tags] / [strip] / [buttons] (the full-page layout, tighter) */
+    html.tl-stacked .time-display {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "info" "strip" "ctrl";
+    }
+
+    /* row: [strip] / [buttons time tags] — lowest, busiest */
+    html.tl-row .time-display {
         grid-template-columns: auto minmax(0, max-content);
-        justify-content: center;          /* buttons + time centered as one group */
+        justify-content: center;
         grid-template-areas:
             "strip strip"
             "ctrl  info";
         column-gap: 6px;
-        row-gap: 6px;
-        padding: 8px 10px;
-        bottom: calc(22px + var(--safe-b));
+        width: max-content;
     }
-    .tl-info { flex-direction: row; justify-content: center; gap: 8px; }
-    #timeText { font-size: 15px; }
-    .tl-tags { flex-wrap: nowrap; overflow: hidden; }
     .nav-arrow { width: 30px; height: 26px; }
     .tl-play { width: 40px; height: 26px; }
     .tl-transport { gap: 4px; }
@@ -1256,11 +1292,19 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
     .leaflet-touch .leaflet-control-zoom.leaflet-bar a { width: 32px; height: 32px; line-height: 32px; font-size: 18px; }
 }
 
-/* Small dashboard tiles (e.g. a 360×240 card): keep the time readable. The page refreshes
-   itself, so the locate/refresh buttons and the layer tag are the first to go. */
+/* Narrow tiles in the one-row layout: keep the time readable. The page refreshes
+   itself, so the locate/refresh buttons and the layer tags are the first to go. */
 @media (max-height: 480px) and (max-width: 420px) {
-    #locateBtn, #refreshBtn, .tl-tags { display: none; }
+    html.tl-row #locateBtn, html.tl-row #refreshBtn, html.tl-row .tl-tags { display: none; }
 }
+
+/* ?time=relative|time|date: one time label everywhere (default: date, relative in tiles) */
+.tl-clock { display: none; }
+html.time-date #timeText .tl-rel, html.time-date #timeText .tl-clock,
+html.time-time #timeText .tl-rel, html.time-time #timeText .tl-time,
+html.time-relative #timeText .tl-time, html.time-relative #timeText .tl-clock { display: none; }
+html.time-date #timeText .tl-time, html.time-time #timeText .tl-clock,
+html.time-relative #timeText .tl-rel { display: inline; }
 
 /* ── Embedding hooks ───────────────────────────────────────────── */
 html.no-controls #controlsPanel { display: none; }

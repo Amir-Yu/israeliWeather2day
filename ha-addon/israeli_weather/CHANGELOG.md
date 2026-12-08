@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3
+
+- Small map tiles (dashboard cards up to 480 px tall) have a choice of timeline layouts through the new `tl=` URL parameter: `compact` (default: time beside the frame strip, buttons below), `stacked`, `row` (the old single row) or `minimal` (only ‹ ▶ ›). The Rain Radar Map card sets it with `timeline_layout:`.
+- The frame time can be relative ("Now", "−10 min", "+20 min"), a clock time ("19:40") or the full date. Use the new `time=` parameter (`relative`, `time` or `date`). Tiles default to relative; the full page still shows the date. Hover the time for the full date.
+- The frame time is no longer cut off when several layers are on. Layer tags show only when they fit whole.
+
 ## 1.6.2
 
 - The page is now `index.html`. Links and dashboard embeds that use the old name (`rain-radar-combined-stable2.html`) are redirected to it, with their URL parameters kept.

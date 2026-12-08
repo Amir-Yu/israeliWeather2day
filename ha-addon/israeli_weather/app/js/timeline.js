@@ -98,6 +98,21 @@ function updateProgressBar(tl) {
     }
 }
 
+// Frame time relative to now, for small tiles: "Now" (within 5 min), "−10 min", "+20 min", "−1 h 20 min".
+function relativeTimeLabel(frameSec, nowMs = Date.now()) {
+    const min = Math.round((frameSec * 1000 - nowMs) / 60000);
+    if (Math.abs(min) <= 5) return 'Now';
+    const sign = min < 0 ? '\u2212' : '+';
+    const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+    return sign + (h ? `${h} h` + (m ? ` ${m} min` : '') : `${m} min`);
+}
+
+// Keep the relative label true while the timeline sits paused on one frame
+setInterval(() => {
+    const rel = document.querySelector('#timeText .tl-rel');
+    if (rel && currentTimestamp) rel.textContent = relativeTimeLabel(currentTimestamp);
+}, 60000);
+
 // Update time display
 function updateTimeDisplay(frame) {
     const date = new Date(currentTimestamp * 1000);
@@ -108,6 +123,8 @@ function updateTimeDisplay(frame) {
         minute: '2-digit',
         hour12: false
     });
+
+    const clockStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
 
     // Build source indicators
     const rvVisible   = (frame.rainviewer && rainviewerEnabled);
@@ -123,8 +140,13 @@ function updateTimeDisplay(frame) {
     document.getElementById('tlTags').innerHTML = tags.join('');
 
     const isForecast = frame.rainviewer?.layer?.isForecast || frame.ims?.layer?.isForecast;
-    document.getElementById('timeText').innerHTML =
-        `<span class="tl-time">${timeStr}</span>` + (isForecast ? '<span class="tl-badge">Forecast</span>' : '');
+    // All three labels are rendered; CSS picks one (?time=, else relative in tiles, the date elsewhere)
+    const timeText = document.getElementById('timeText');
+    timeText.innerHTML =
+        `<span class="tl-time">${timeStr}</span><span class="tl-clock">${clockStr}</span>`
+        + `<span class="tl-rel">${relativeTimeLabel(currentTimestamp)}</span>`
+        + (isForecast ? '<span class="tl-badge">Forecast</span>' : '');
+    timeText.title = timeStr;
     document.getElementById('timeDisplay').classList.toggle('is-forecast', !!isForecast);
     updateNavigationArrows();
 }
