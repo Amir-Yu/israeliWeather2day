@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- Internal clean-up, no change in behaviour. The page script is split into smaller files under `js/`, and the rain nowcast is one shared file used by both the page and the sensors.
+- The page no longer serves `app.js`. If you saved a copy of the page or linked that file directly, use the add-on's page instead.
+
 ## 1.6.0
 
 - The **Rain radar** sidebar panel is now available to every HA user, not only admins.
