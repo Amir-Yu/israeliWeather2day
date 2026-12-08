@@ -12,9 +12,30 @@ OWM_API_KEY=<your key> python3 ha-addon/israeli_weather/app/server.py   # option
 ```
 Personal deployment details (hosts etc.) live in `NOTES.local.md`, which is git-ignored.
 
-The app has a single copy, in `ha-addon/israeli_weather/app/` (`app.js`, `nowcast.js`, the HTML, `server.py`,
+The app has a single copy, in `ha-addon/israeli_weather/app/` (the HTML, `js/*.js`, `server.py`,
 `runner/`, `tools/nowcast-core.js`). Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so that is where the
 code lives. The repo root holds tests, docs and dev-only tools (`tools/nowcast-eval.js`).
+
+### Page code (`ha-addon/israeli_weather/app/js/`)
+
+Plain `<script>` files, no build step. They share one global scope and load in this order (see the HTML):
+
+| File | What's in it |
+|---|---|
+| `nowcast.js` | Rain nowcast + rain text (no DOM; also used by the HA runner and `tools/nowcast-eval.js`) |
+| `settings.js` | URL parameters, embed mode, the settings `store`, toasts |
+| `map.js` | Leaflet map and base layers |
+| `radar.js` | Radar state, API urls, bounds/clock offsets, fetching frames, map layers, combined timeline |
+| `timeline.js` | Frame dots, showing a frame, time display, play/pause, refresh, auto-refresh |
+| `controls.js` | Opacity/toggles, range circles, scale, colours, speed, location, map type, theme, panel, URL, legend |
+| `events.js` | Event wiring, IMS bounds calibration, scrubbing, keyboard, swipe, map events |
+| `forecast.js` | Forecast card, rain start/stop card (canvas loader for the nowcast), locations, nearest place |
+| `satellite.js` | Satellite viewer |
+| `main.js` | `initRadarApp()` and the start-up calls |
+
+Rules: code that runs while a file loads may only use what earlier files declare (functions are not
+hoisted across files); anything that starts the app goes in `main.js`, which runs last. New files must be
+added to the HTML; `server.py` serves every `js/*.js` (and nothing else from that folder).
 
 ---
 
@@ -155,7 +176,7 @@ the rain areas was measured (5 frame pairs, rain moving east ~6 km / 10 min).
 ## Rain start/stop & walk windows (forecast card)
 
 - **Next ~60 min: radar nowcast** done in the browser from the IMSRadar PNGs
-  (`fetchRadarRain` / `ncForecast` in `nowcast.js`). `nowcast.js` has no DOM code and is the one copy the page,
+  (`fetchRadarRain` / `ncForecast` in `js/nowcast.js`). `nowcast.js` has no DOM code and is the one copy the page,
   the HA runner and `tools/nowcast-eval.js` all run: the page passes it a canvas-based image loader,
   Node (`tools/nowcast-core.js`) a PNG decoder. Edge cases are pinned in `tests/nowcast.test.js`. Method:
   1. Latest frame and one 10–25 min older, 2×2 max-pooled to a 470×470 grid (~1.3 km cells);
@@ -196,7 +217,7 @@ node tools/nowcast-eval.js --dir ./ha-archive      # a copy of the add-on's /dat
 ```
 TODO: an easy way to pull the add-on's archive to the Mac (its `/data` isn't visible from the SSH add-on
 by default). Until then the Mac's own dev server collects whenever it runs.
-It reads the nowcast functions straight out of `app.js`, so it always scores the shipped code.
+It runs `js/nowcast.js`, the same file the page and the add-on run, so it always scores the shipped code.
 "Truth" is the radar itself at the later time, not a rain gauge. Compare against the
 "rain-stays-put" column: a change only helps if the nowcast column goes up there too.
 
@@ -210,7 +231,7 @@ It reads the nowcast functions straight out of `app.js`, so it always scores the
 - The 📍 locate button also feeds the device location to the forecast.
 - Picking a place by hand pins it (saved); choose "📍 …" at the top of the list to go back to auto.
 - Places come live from `https://ims.gov.il/en/locations_info` (175 incl. parks, with coordinates);
-  the 102 towns are built into `app.js` as a fallback. Parks are selectable but never auto-picked.
+  the 102 towns are built into `js/forecast.js` as a fallback. Parks are selectable but never auto-picked.
 - ⚠️ The old hard-coded list had wrong ids (e.g. "Eilat" → 36 = Elad, "Tiberias" → 34 = Nes Ziona).
   Saved choices from it are not migrated: everyone starts on auto.
 - **⟳ Refresh** (card header, next to ✕) recalculates the rain odds now: in auto mode it re-reads

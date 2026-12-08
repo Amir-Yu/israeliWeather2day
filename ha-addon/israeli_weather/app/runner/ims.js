@@ -1,6 +1,6 @@
 'use strict';
 // Nearest IMS town to HA's home + its current conditions and next hours.
-// Mirrors app.js (loadForecastLocations, nearestLocation, renderForecast); date/hour
+// Mirrors js/forecast.js (loadForecastLocations, nearestLocation, renderForecast); date/hour
 // keys are Israel local time, so the process must run with TZ set.
 
 const LOCATIONS_TTL = 24 * 60 * 60 * 1000;

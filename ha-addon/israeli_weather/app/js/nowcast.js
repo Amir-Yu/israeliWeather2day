@@ -1,5 +1,5 @@
 // Rain nowcast and rain text: one copy, shared by the web page and the Home Assistant runner.
-//   Browser: <script src="nowcast.js"> defines createNowcast(); app.js passes a canvas-based loadGrid.
+//   Browser: <script src="js/nowcast.js"> defines createNowcast(); js/radar.js creates it, js/forecast.js has the canvas loadGrid.
 //   Node:    require('./nowcast') → { createNowcast, ... }; tools/nowcast-core.js adds an HTTP/PNG loadGrid.
 // No DOM and no shared state: what the code needs from outside comes in through createNowcast's options.
 (function (root) {

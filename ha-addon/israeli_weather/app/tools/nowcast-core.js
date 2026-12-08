@@ -1,8 +1,8 @@
 // Node side of the nowcast: a minimal PNG decoder and an HTTP grid loader, plus loadNowcast(),
-// which builds ../nowcast.js (the same code the web page runs) with them. No dependencies.
+// which builds ../js/nowcast.js (the same code the web page runs) with them. No dependencies.
 
 const zlib = require('zlib');
-const { createNowcast } = require('../nowcast');
+const { createNowcast } = require('../js/nowcast');
 
 // ── Minimal PNG decoder (8-bit palette / RGB / RGBA, non-interlaced) ──
 function decodePNG(buf) {

@@ -136,7 +136,8 @@ class OwmProxyHttpTest(unittest.TestCase):
             "/proxy-owm/clouds_new/7/77/52.png"
         )  # over the limit of 1
         self.assertEqual((status, cc, body), (200, "max-age=60", server.EMPTY_PNG))
-        self.assertEqual(self.get("/app.js")[:2], (200, "no-cache"))
+        self.assertEqual(self.get("/js/main.js")[:2], (200, "no-cache"))
+        self.assertEqual(self.get("/js/../server.py")[0], 404)  # only allowlisted files
         self.assertEqual(self.get("/proxy-owm/other/1/1/1.png")[0], 404)
 
 

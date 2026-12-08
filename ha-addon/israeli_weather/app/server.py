@@ -142,7 +142,7 @@ class OwmTiles:
 OWM = OwmTiles(lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY), OWM_RATE_LIMIT)
 
 # Only these files are served (not NOTES, backups, the archive…)
-STATIC_FILES = {"/" + FILE, "/app.js", "/nowcast.js"}
+STATIC_FILES = {"/" + FILE} | {"/js/" + f for f in os.listdir(os.path.join(DIR, "js")) if f.endswith(".js")}
 
 # One persistent opener per target domain — keeps load-balancer cookies alive
 _openers = {}
@@ -220,7 +220,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def end_headers(self):
         # Dev server: make the browser revalidate local files every load, so
-        # edits to app.js / the HTML show up without a hard refresh.
+        # edits to js/*.js / the HTML show up without a hard refresh.
         # OWM tiles are the exception: each refetch is an API call, so the browser keeps them.
         max_age = getattr(self, "_max_age", None)
         self.send_header("Cache-Control", f"max-age={max_age}" if max_age else "no-cache")

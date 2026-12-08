@@ -1141,7 +1141,7 @@
         .sat-credit { color: #7f8c8d; white-space: nowrap; }
 
         /* ══ Compact layout: phones, small windows, dashboard tiles ═══════
-           Same query as COMPACT_QUERY in app.js — keep them in sync.        */
+           Same query as COMPACT_QUERY in js/controls.js — keep them in sync.        */
         @media (max-width: 900px), (max-height: 640px) {
             /* tools: icon-only squares, Leaflet style */
             .map-tool-label { display: none; }
@@ -1559,7 +1559,17 @@
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     
-    <script src="nowcast.js"></script>
-    <script src="app.js"></script>
+    <!-- Classic scripts sharing one global scope, in this order (each may use what the earlier ones declare).
+         js/main.js starts the app once everything is loaded. -->
+    <script src="js/nowcast.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/radar.js"></script>
+    <script src="js/timeline.js"></script>
+    <script src="js/controls.js"></script>
+    <script src="js/events.js"></script>
+    <script src="js/forecast.js"></script>
+    <script src="js/satellite.js"></script>
+    <script src="js/main.js"></script>
     </body>
 </html>

@@ -1,5 +1,5 @@
 process.env.TZ = 'Asia/Jerusalem';
-// Edge cases for ha-addon/israeli_weather/app/nowcast.js: how it loads (browser and Node),
+// Edge cases for ha-addon/israeli_weather/app/js/nowcast.js: how it loads (browser and Node),
 // its options, and the boundaries of the nowcast math and the rain text.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -9,7 +9,7 @@ const vm = require('vm');
 const zlib = require('zlib');
 
 const APP = path.join(__dirname, '..', 'ha-addon', 'israeli_weather', 'app');
-const { createNowcast, parseIMSDateTime, imsRadarBounds, TUNABLES } = require(path.join(APP, 'nowcast'));
+const { createNowcast, parseIMSDateTime, imsRadarBounds, TUNABLES } = require(path.join(APP, 'js', 'nowcast'));
 const { loadNowcast, parseSets, gridLoaderFromHttp } = require(path.join(APP, 'tools', 'nowcast-core'));
 
 const MIN = 60000;
@@ -41,7 +41,7 @@ test('browser load: defines a global createNowcast and calls the page fetch as a
         calls.push(String(url));
         return Promise.resolve({ ok: false, status: 503 });
     };`, ctx);
-    vm.runInContext(fs.readFileSync(path.join(APP, 'nowcast.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(APP, 'js', 'nowcast.js'), 'utf8'), ctx);
     assert.strictEqual(typeof ctx.createNowcast, 'function');
     assert.strictEqual(ctx.module, undefined);
     const NC = ctx.createNowcast();
