@@ -18,7 +18,9 @@ PORT = int(os.environ.get("PORT", "8002"))
 # Set by the Home Assistant add-on: no browser to open, serve the app at "/".
 HEADLESS = os.environ.get("HEADLESS") == "1"
 DIR = os.path.dirname(os.path.abspath(__file__))
-FILE = "rain-radar-combined-stable2.html"
+FILE = "index.html"
+# The page's old name. Saved links and dashboard embeds still use it: redirect them (query kept).
+OLD_FILE = "rain-radar-combined-stable2.html"
 
 
 def load_dotenv(path=".env"):
@@ -68,14 +70,15 @@ def default_params(opts):
     return p
 
 
-DEFAULTS = default_params(load_options())
+OPTIONS = load_options()  # read once, at start-up
+DEFAULTS = default_params(OPTIONS)
 
 # Radar archive: every IMSRadar frame is saved so the nowcast can be scored and tuned later
 # (tools/nowcast-eval.js). ~0.5 KB per dry frame, ~40 KB per rainy one (≈ 11 MB per rainy day).
 # Dev default is ./radar-archive in the current folder (the repo root), never inside the add-on folder.
 ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR") or os.path.abspath("radar-archive")
 # 0 = archiving off. Add-on option "archive_days" wins over the env var (the add-on image sets 0).
-ARCHIVE_DAYS = int(load_options().get("archive_days", os.environ.get("ARCHIVE_DAYS", "30")))
+ARCHIVE_DAYS = int(OPTIONS.get("archive_days", os.environ.get("ARCHIVE_DAYS", "30")))
 IMS = "https://ims.gov.il"
 
 PROXY_ROUTES = {
@@ -84,11 +87,11 @@ PROXY_ROUTES = {
 
 # OpenWeatherMap tiles: the server adds the key, so it never reaches the browser.
 # Key from the add-on option "owm_api_key" or the OWM_API_KEY env var; blank = layers hidden.
-OWM_API_KEY = (load_options().get("owm_api_key") or os.environ.get("OWM_API_KEY") or "").strip()
+OWM_API_KEY = (OPTIONS.get("owm_api_key") or os.environ.get("OWM_API_KEY") or "").strip()
 OWM_TILE = re.compile(r"^/proxy-owm/(precipitation_new|clouds_new)/\d{1,2}/\d{1,7}/\d{1,7}\.png$")
 # Every tile is one OWM API call (free plan: 60/min per key, then the key gets blocked).
 # Cap per instance; keep the sum of all instances sharing a key under 60.
-OWM_RATE_LIMIT = int(load_options().get("owm_rate_limit") or os.environ.get("OWM_RATE_LIMIT") or 25)
+OWM_RATE_LIMIT = int(OPTIONS.get("owm_rate_limit") or os.environ.get("OWM_RATE_LIMIT") or 25)
 OWM_TILE_TTL = 600  # OWM's layers change about every 10 minutes
 # 1x1 transparent PNG, served instead of a tile when over the cap (Leaflet stretches it).
 EMPTY_PNG = bytes.fromhex(
@@ -142,7 +145,7 @@ class OwmTiles:
 OWM = OwmTiles(lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY), OWM_RATE_LIMIT)
 
 # Only these files are served (not NOTES, backups, the archive…)
-STATIC_FILES = {"/" + FILE} | {"/js/" + f for f in os.listdir(os.path.join(DIR, "js")) if f.endswith(".js")}
+STATIC_FILES = {"/" + FILE, "/style.css"} | {"/js/" + f for f in os.listdir(os.path.join(DIR, "js")) if f.endswith(".js")}
 
 # One persistent opener per target domain — keeps load-balancer cookies alive
 _openers = {}
@@ -253,6 +256,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 return
             self.path = "/" + FILE + self.path[1:]
+        if self.path.split("?", 1)[0] == "/" + OLD_FILE:
+            self._redirect_old_name()
+            return
         for prefix, target in PROXY_ROUTES.items():
             if self.path.startswith(prefix):
                 self._proxy(prefix, target)
@@ -287,6 +293,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+    def do_HEAD(self):
+        # Same rules as GET, headers only: the old name redirects, "/" is the page, and
+        # nothing outside STATIC_FILES is revealed (the stock handler answered for any file).
+        path = self.path.split("?", 1)[0]
+        if path == "/" + OLD_FILE:
+            self._redirect_old_name()
+            return
+        if path == "/":
+            self.path = "/" + FILE
+        elif path not in STATIC_FILES:
+            self.send_error(404)
+            return
+        super().do_HEAD()
+
+    def _redirect_old_name(self):
+        # Relative Location: resolves next to the old file, so it stays inside HA's ingress prefix.
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        self.send_response(301)
+        self.send_header("Location", FILE + ("?" + query if query else ""))
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _proxy(self, prefix, target):
         target_path = self.path[len(prefix) - 1 :]  # keep leading /
         try:
@@ -304,7 +332,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def start_https():
     """Optional HTTPS listener (HA add-on): lets dashboard Webpage cards embed
     the app with their own URL params, using HA's certificate from /ssl."""
-    opts = load_options()
+    opts = OPTIONS
     cert = os.path.join(SSL_DIR, opts.get("certfile") or "fullchain.pem")
     key = os.path.join(SSL_DIR, opts.get("keyfile") or "privkey.pem")
     if not opts.get("https", False):

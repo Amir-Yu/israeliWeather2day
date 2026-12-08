@@ -4,7 +4,7 @@
 
 ```bash
 python3 ha-addon/israeli_weather/app/server.py      # run from the repo root
-# Opens http://localhost:8002/rain-radar-combined-stable2.html
+# Opens http://localhost:8002/index.html (the old name, rain-radar-combined-stable2.html, redirects there)
 OWM_API_KEY=<your key> python3 ha-addon/israeli_weather/app/server.py   # optional: OpenWeatherMap layers (key stays server-side)
 # …or put OWM_API_KEY=<your key> in a git-ignored .env in the folder you run it from (read at startup)
 # OWM_RATE_LIMIT=25 (default): max OWM tile calls per minute from this server. The free key is
@@ -33,6 +33,8 @@ Plain `<script>` files, no build step. They share one global scope and load in t
 | `satellite.js` | Satellite viewer |
 | `main.js` | `initRadarApp()` and the start-up calls |
 
+Styles are in `style.css` (loaded after Leaflet's CSS); the page is `index.html`.
+
 Rules: code that runs while a file loads may only use what earlier files declare (functions are not
 hoisted across files); anything that starts the app goes in `main.js`, which runs last. New files must be
 added to the HTML; `server.py` serves every `js/*.js` (and nothing else from that folder).
@@ -50,7 +52,7 @@ added to the HTML; `server.py` serves every `js/*.js` (and nothing else from tha
 
 Example:
 ```
-http://localhost:8002/rain-radar-combined-stable2.html?cal=1
+http://localhost:8002/index.html?cal=1
 ```
 
 ### UI-state parameters (work standalone and embedded)
@@ -73,7 +75,7 @@ http://localhost:8002/rain-radar-combined-stable2.html?cal=1
 
 ```html
 <iframe
-  src="http://localhost:8002/rain-radar-combined-stable2.html?embed=1&theme=dark&lat=32.0&lng=34.9&zoom=8"
+  src="http://localhost:8002/index.html?embed=1&theme=dark&lat=32.0&lng=34.9&zoom=8"
   width="100%" height="360" style="border:0;border-radius:12px"
   allow="geolocation" loading="lazy" title="Rain radar"></iframe>
 ```

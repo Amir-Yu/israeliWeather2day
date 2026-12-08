@@ -1,0 +1,88 @@
+"""Page routes of server.py: index.html, style.css, the old page name's redirect.
+Run: python3 -m unittest discover -s tests -p '*_test.py'"""
+
+import http.client
+import os
+import socketserver
+import sys
+import threading
+import unittest
+import urllib.parse
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "ha-addon", "israeli_weather", "app"))
+import server  # noqa: E402
+
+
+class PageRoutesTest(unittest.TestCase):
+    """index.html, style.css and the redirect from the page's old name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved_defaults = server.DEFAULTS
+        cls.httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+        server.DEFAULTS = cls.saved_defaults
+
+    def setUp(self):
+        server.DEFAULTS = {}
+
+    def get(self, path, method="GET"):
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1])
+        c.request(method, path)
+        r = c.getresponse()
+        body = r.read()
+        c.close()
+        return r.status, r.getheader("Location"), r.getheader("Content-Type"), body
+
+    def test_page_and_stylesheet(self):
+        status, _, ctype, body = self.get("/index.html")
+        self.assertEqual(status, 200)
+        self.assertIn(b'<link rel="stylesheet" href="style.css">', body)
+        self.assertNotIn(b"<style>", body)
+        status, _, ctype, body = self.get("/style.css")
+        self.assertEqual((status, ctype.split(";")[0]), (200, "text/css"))
+        self.assertIn(b".leaflet", body)
+        self.assertEqual(self.get("/")[0], 200)
+        self.assertEqual(self.get("/?embed=1")[0], 200)
+
+    def test_old_name_redirects_keeping_the_query(self):
+        old = "/" + server.OLD_FILE
+        self.assertEqual(self.get(old)[:2], (301, "index.html"))
+        self.assertEqual(self.get(old + "?")[:2], (301, "index.html"))
+        self.assertEqual(self.get(old + "?embed=1&theme=dark&lat=32.0")[:2], (301, "index.html?embed=1&theme=dark&lat=32.0"))
+        self.assertEqual(self.get(old + "?q=a%26b%20c&x")[:2], (301, "index.html?q=a%26b%20c&x"), "query passed through as-is")
+
+    def test_old_name_redirect_stays_inside_the_ingress_prefix(self):
+        location = self.get("/" + server.OLD_FILE + "?embed=1")[1]
+        base = "https://ha.example/api/hassio_ingress/TOKEN/" + server.OLD_FILE
+        self.assertEqual(urllib.parse.urljoin(base, location), "https://ha.example/api/hassio_ingress/TOKEN/index.html?embed=1")
+
+    def test_near_misses_do_not_redirect(self):
+        for p in ("/" + server.OLD_FILE + "x", "/x/" + server.OLD_FILE, "/" + server.OLD_FILE.upper(), "/rain-radar-combined-stable2"):
+            self.assertEqual(self.get(p)[0], 404, p)
+
+    def test_addon_defaults_apply_to_root_but_not_to_the_old_name(self):
+        server.DEFAULTS = {"theme": "dark"}
+        status, location, *_ = self.get("/?embed=1")
+        self.assertEqual((status, location), (302, "./?embed=1&theme=dark"))
+        self.assertEqual(self.get("/" + server.OLD_FILE + "?embed=1")[:2], (301, "index.html?embed=1"))
+
+
+
+    def test_head_follows_the_same_rules_as_get(self):
+        head = lambda p: self.get(p, "HEAD")
+        for p in ("/", "/?embed=1", "/index.html", "/style.css", "/js/main.js"):
+            status, _, _, body = head(p)
+            self.assertEqual((status, body), (200, b""), p)
+        self.assertEqual(head("/" + server.OLD_FILE + "?embed=1")[:2], (301, "index.html?embed=1"))
+        for p in ("/server.py", "/runner/main.js", "/tools/nowcast-core.js", "/js/", "/js/../server.py", "/.env"):
+            self.assertEqual(head(p)[0], 404, p)
+
+
+if __name__ == "__main__":
+    unittest.main()

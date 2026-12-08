@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>מכ"ם גשם משולב - Combined Rain Radar</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Send referrer so CDNs (e.g. RainViewer) don't block tile requests.
+         "no-referrer-when-downgrade" passes the full URL on same-protocol requests
+         and omits it when downgrading (https→http). Works from both file:// and http/https. -->
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="map"></div>
+    
+    <aside class="controls" id="controlsPanel" aria-label="Radar controls">
+        <button type="button" class="controls-toggle" id="controlsToggle" aria-controls="controlsPanel" aria-expanded="true" title="Hide panel (C)">
+            <span class="controls-toggle-icon" aria-hidden="true">❮</span>
+        </button>
+        <div class="controls-header" id="controlsHeader">
+            <span>🌧️ Radar Controls</span>
+            <kbd title="Press C to show/hide this panel">C</kbd>
+        </div>
+        <div class="controls-body">
+
+            <!-- Radar Layers -->
+            <details class="control-group" data-section="layers" open>
+                <summary class="control-group-title">Radar Layers <span class="section-meta" id="layersMeta"></span></summary>
+                <div class="radar-toggle" id="toggleRainviewer">
+                    <label>
+                        <input type="checkbox" id="checkRainviewer" checked>
+                        <span>RainViewer (Global)</span>
+                    </label>
+                </div>
+                <div class="slider-container" id="sliderRainviewer">
+                    <label for="opacityRainviewer">Opacity: <span id="opacityRainviewerValue">70%</span></label>
+                    <input type="range" id="opacityRainviewer" min="0" max="100" value="70">
+                </div>
+
+                <div class="radar-toggle" id="toggleIMS">
+                    <label>
+                        <input type="checkbox" id="checkIMS">
+                        <span>IMS Radar (שה"מ)</span>
+                    </label>
+                </div>
+                <div class="slider-container" id="sliderIMS" style="display: none;">
+                    <label for="opacityIMS">Opacity: <span id="opacityIMSValue">70%</span></label>
+                    <input type="range" id="opacityIMS" min="0" max="100" value="70">
+                </div>
+
+                <div class="radar-toggle" id="toggleIMSComposite">
+                    <label>
+                        <input type="checkbox" id="checkIMSComposite">
+                        <span>IMS Composite (מורכב)</span>
+                    </label>
+                </div>
+                <div class="slider-container" id="sliderIMSComposite" style="display: none;">
+                    <label for="opacityIMSComposite">Opacity: <span id="opacityIMSCompositeValue">70%</span></label>
+                    <input type="range" id="opacityIMSComposite" min="0" max="100" value="70">
+                </div>
+
+                <div id="imsCalibration" class="cal-panel" style="display: none;">
+                    <div class="cal-title">⚙️ IMS Bounds Calibration</div>
+                    <div class="cal-hint">Align IMS overlay with RainViewer rain patterns</div>
+                    <div class="slider-container">
+                        <label>North: <span id="calNorthVal">34.53</span>°N</label>
+                        <input type="range" id="calNorth" min="31" max="38" step="0.01" value="34.5319" class="cal-slider">
+                    </div>
+                    <div class="slider-container">
+                        <label>South: <span id="calSouthVal">29.45</span>°N</label>
+                        <input type="range" id="calSouth" min="25" max="33" step="0.01" value="29.4469" class="cal-slider">
+                    </div>
+                    <div class="slider-container">
+                        <label>West: <span id="calWestVal">31.77</span>°E</label>
+                        <input type="range" id="calWest" min="28" max="37" step="0.01" value="31.7663" class="cal-slider">
+                    </div>
+                    <div class="slider-container">
+                        <label>East: <span id="calEastVal">37.86</span>°E</label>
+                        <input type="range" id="calEast" min="34" max="42" step="0.01" value="37.8648" class="cal-slider">
+                    </div>
+                    <div class="cal-actions">
+                        <button id="calCopy" class="cal-btn cal-btn-primary">📋 Copy</button>
+                        <button id="calReset" class="cal-btn">↺ Reset</button>
+                    </div>
+                </div>
+            </details>
+
+            <!-- Colors: scheme + legend together, so the legend explains what you just picked -->
+            <details class="control-group" data-section="colors" open>
+                <summary class="control-group-title">Rain Colors</summary>
+                <select id="colorScheme" class="styled-select">
+                    <option value="0">Original</option>
+                    <option value="1">Universal Blue</option>
+                    <option value="2">TITAN (default)</option>
+                    <option value="3">The Weather Channel</option>
+                    <option value="4">Meteored</option>
+                    <option value="5">NEXRAD Level III</option>
+                    <option value="6">Rainbow @ SELEX-SI</option>
+                    <option value="7">Dark Sky</option>
+                </select>
+                <div id="legendColors" style="margin-top:8px;"></div>
+            </details>
+
+            <!-- Display: Map + Theme -->
+            <details class="control-group" data-section="display" open>
+                <summary class="control-group-title">Display</summary>
+                <div class="control-sub-label">Map</div>
+                <div class="map-type-buttons">
+                    <button id="mapStreet" class="map-type-btn active" data-map="street">Street</button>
+                    <button id="mapSatellite" class="map-type-btn" data-map="satellite">Satellite</button>
+                    <button id="mapDark" class="map-type-btn" data-map="dark">Dark</button>
+                </div>
+                <div class="control-sub-label">Theme</div>
+                <div class="theme-buttons">
+                    <button id="themeLight" class="map-type-btn active" data-theme="light">☀️ Light</button>
+                    <button id="themeDark" class="map-type-btn" data-theme="dark">🌙 Dark</button>
+                    <button id="themeAuto" class="map-type-btn" data-theme="auto">🔄 Auto</button>
+                </div>
+            </details>
+
+            <!-- OpenWeatherMap static overlays -->
+            <details class="control-group" id="owmSection" data-section="owm">
+                <summary class="control-group-title">OpenWeatherMap <span class="section-meta" id="owmMeta"></span></summary>
+                <div id="owmToggles">
+                    <div class="radar-toggle" id="toggleOWMPrecip">
+                        <label>
+                            <input type="checkbox" id="checkOWMPrecip">
+                            <span>Precipitation</span>
+                        </label>
+                    </div>
+                    <div class="radar-toggle" id="toggleOWMCloud">
+                        <label>
+                            <input type="checkbox" id="checkOWMCloud">
+                            <span>Cloud Cover</span>
+                        </label>
+                    </div>
+                    <div class="slider-container" id="sliderOWM" style="display: none;">
+                        <label for="opacityOWM">Opacity: <span id="opacityOWMValue">50%</span></label>
+                        <input type="range" id="opacityOWM" min="0" max="100" value="50">
+                    </div>
+                </div>
+                <div id="owmNoKey" style="display:none; font-size:11px; color:#999; padding:4px 0;">Add an OpenWeatherMap API key (add-on option, or OWM_API_KEY env) to enable</div>
+            </details>
+
+            <!-- Animation + Settings -->
+            <details class="control-group" data-section="settings">
+                <summary class="control-group-title">Settings</summary>
+                <div class="slider-container">
+                    <label for="speedSlider">Speed: <span id="speedValue">Normal</span></label>
+                    <input type="range" id="speedSlider" min="1" max="5" value="3">
+                </div>
+                <div class="radar-toggle" id="toggleAutoRefresh">
+                    <label>
+                        <input type="checkbox" id="autoRefresh" checked>
+                        <span>Auto-refresh (5 min)</span>
+                    </label>
+                </div>
+                <div class="radar-toggle" id="toggleRangeCircles">
+                    <label>
+                        <input type="checkbox" id="showRangeCircles">
+                        <span>Range Circles</span>
+                    </label>
+                </div>
+                <div class="radar-toggle" id="toggleMapScale">
+                    <label>
+                        <input type="checkbox" id="showMapScale">
+                        <span>Map Scale</span>
+                    </label>
+                </div>
+            </details>
+
+        </div>
+    </aside>
+    
+    <div class="time-display" id="timeDisplay" role="group" aria-label="Radar timeline">
+        <button type="button" class="time-display-toggle" id="timeDisplayToggle" aria-controls="timeDisplay" aria-expanded="true" title="Hide/show timeline">
+            <span class="time-display-toggle-icon" aria-hidden="true"></span>
+        </button>
+        <div class="tl-info">
+            <div id="timeText" aria-live="polite">Loading radar data...</div>
+            <div class="tl-tags" id="tlTags"></div>
+        </div>
+        <!-- Segmented scrubber: one segment per frame (drag or tap to seek) -->
+        <div class="frame-indicators" id="frameIndicators" aria-label="Frames — drag to seek"></div>
+        <!-- Transport: every playback/map action in one centered row -->
+        <div class="tl-transport" role="group" aria-label="Playback">
+            <button type="button" class="nav-arrow tl-btn" id="locateBtn" aria-label="My location" title="My location">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+            <button type="button" class="nav-arrow tl-btn" id="refreshBtn" aria-label="Refresh radar data" title="Refresh radar data">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            </button>
+            <button type="button" class="nav-arrow hidden" id="prevFrame" aria-label="Previous frame" title="Previous frame (←)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 5 8 12 15 19"></polyline></svg>
+            </button>
+            <button type="button" class="tl-play" id="tlPlayBtn" aria-label="Play" aria-pressed="false" title="Play/Pause (Space)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            </button>
+            <button type="button" class="nav-arrow hidden" id="nextFrame" aria-label="Next frame" title="Next frame (→)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 5 16 12 9 19"></polyline></svg>
+            </button>
+            <button type="button" class="nav-arrow tl-btn" id="nowBtn" aria-label="Jump to latest frame" title="Jump to latest frame">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 5 13 12 6 19"></polyline><line x1="18" y1="5" x2="18" y2="19"></line></svg>
+            </button>
+        </div>
+    </div>
+    
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <div>Loading radar data...</div>
+    </div>
+
+    <!-- Forecast Panel -->
+    <div id="forecastPanel" style="display:none;" role="region" aria-label="City forecast">
+        <div class="fc-card">
+            <div class="fc-head">
+                <label class="fc-city">
+                    <span class="sr-only">City</span>
+                    <select class="fc-city-select" id="fcCitySelect"></select>
+                </label>
+                <div class="fc-actions">
+                    <button type="button" class="fc-icon-btn fc-refresh" id="fcRefresh" title="Refresh: re-fetch radar &amp; forecast and recalculate" aria-label="Refresh forecast">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    </button>
+                    <button type="button" class="fc-icon-btn fc-close" id="fcClose" title="Close" aria-label="Close forecast">✕</button>
+                </div>
+            </div>
+            <div class="fc-now">
+                <span class="fc-now-icon" id="fcNowIcon" aria-hidden="true"></span>
+                <span class="fc-temp" id="fcTemp">--°</span>
+            </div>
+            <dl class="fc-stats">
+                <div><dt>Humidity</dt><dd id="fcHumidity">--</dd></div>
+                <div><dt>Wind <span class="fc-unit-hint">km/h</span></dt><dd id="fcWind">--</dd></div>
+                <div><dt>Gusts <span class="fc-unit-hint">km/h</span></dt><dd id="fcGust">--</dd></div>
+                <div><dt>UV max</dt><dd id="fcUV">--</dd></div>
+            </dl>
+            <div class="fc-rain" id="fcRain" hidden>
+                <div class="fc-rain-title">Rain prediction</div>
+                <div class="fc-rain-headline" id="fcRainHead" aria-live="polite"></div>
+                <div class="fc-rain-sum" id="fcRainSum"></div>
+                <div class="fc-rain-breaks" id="fcRainBreaks"></div>
+                <div class="fc-rain-bars" id="fcRainBars" role="img"></div>
+                <div class="fc-rain-axis"><span>now</span><span>+2 h</span><span>+4 h</span><span>+6 h</span></div>
+                <div class="fc-rain-src" id="fcRainSrc"></div>
+            </div>
+            <div class="fc-hours" id="fcHours" aria-label="Next hours"></div>
+            <div class="fc-outlook">
+                <span class="fc-section-title">Outlook</span>
+                <div id="fcDesc" class="fc-desc"></div>
+            </div>
+            <div class="fc-foot" id="fcDatetime">
+                <span class="fc-basis" id="fcBasis"></span>
+                <span class="fc-updated" id="fcUpdated">IMS</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- IMS satellite viewer (not a map overlay: frames are in the satellite's own projection) -->
+    <div id="satPanel" style="display:none;" role="region" aria-label="IMS satellite viewer">
+        <div class="sat-header">
+            <div id="satTabs" class="sat-tabs"></div>
+            <button id="satClose" class="sat-close" title="Close" aria-label="Close satellite viewer">✕</button>
+        </div>
+        <img id="satImage" alt="IMS satellite image">
+        <div class="sat-footer">
+            <span id="satCaption">Loading…</span>
+            <span class="sat-credit">IMS · Eumetsat</span>
+        </div>
+    </div>
+    <!-- Map tools: stacked under the zoom buttons, so they never collide with the timeline -->
+    <div class="map-tools" id="mapTools">
+        <button type="button" id="forecastToggleBtn" class="map-tool-btn" aria-pressed="false" title="City forecast"><span aria-hidden="true">⛅</span><span class="map-tool-label">Forecast</span></button>
+        <button type="button" id="satToggleBtn" class="map-tool-btn" aria-pressed="false" title="IMS satellite viewer"><span aria-hidden="true">🛰️</span><span class="map-tool-label">Satellite</span></button>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Classic scripts sharing one global scope, in this order (each may use what the earlier ones declare).
+         js/main.js starts the app once everything is loaded. -->
+    <script src="js/nowcast.js"></script>
+    <script src="js/settings.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/radar.js"></script>
+    <script src="js/timeline.js"></script>
+    <script src="js/controls.js"></script>
+    <script src="js/events.js"></script>
+    <script src="js/forecast.js"></script>
+    <script src="js/satellite.js"></script>
+    <script src="js/main.js"></script>
+    </body>
+</html>

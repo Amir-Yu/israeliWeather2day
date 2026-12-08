@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const APP = path.join(__dirname, '..', 'ha-addon', 'israeli_weather', 'app');
-const html = fs.readFileSync(path.join(APP, 'rain-radar-combined-stable2.html'), 'utf8');
+const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
 const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]).filter(s => !/^https?:/.test(s));
 const jsFiles = fs.readdirSync(path.join(APP, 'js')).filter(f => f.endsWith('.js')).sort();
 
