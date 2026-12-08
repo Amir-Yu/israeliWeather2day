@@ -10,7 +10,7 @@ function intensityOf(rateMmH) {
     return 'heavy';
 }
 
-function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence = 50, lang = 'en' } = {}) {
+function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence = 50, lang = 'en', addon = null } = {}) {
     if (!res) return null;
     const slots = res.slots || [];
     const firstWet = slots.findIndex(s => s.wet);
@@ -49,7 +49,9 @@ function computeStates(NC, res, ims, nowMs, { soonLeadMin = 15, soonConfidence =
             slots: attrSlots,
             source: res.radarOk ? 'radar+model' : 'model only',
             updated: new Date(nowMs).toISOString(),
-            ims: ims === undefined ? null : ims
+            ims: ims === undefined ? null : ims,
+            // The add-on's slug, so the dashboard map card can open its ingress page without admin rights
+            ...(addon ? { addon } : {})
         }
     };
 }

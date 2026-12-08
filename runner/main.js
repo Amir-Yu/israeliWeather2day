@@ -31,7 +31,7 @@ async function runOnce({ NC, fetchFn, home, publisher, opts = {}, nowMs = Date.n
         try { ims = await fetchIms(home.lat, home.lon, { fetchFn: globalThis.fetch, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
         catch (e) { ims = null; }
         const states = computeStates(NC, res, ims, nowMs, {
-            soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang
+            soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang, addon: opts.addon
         });
         if (opts.dryRun) process.stdout.write(JSON.stringify(states, null, 2) + '\n');
         else if (publisher) await publisher.publish(states);
@@ -85,6 +85,24 @@ function createFailureTracker(publisher, threshold = 3) {
     };
 }
 
+// Add-on containers are named after the slug with '_' turned into '-' (e.g. "a0d7b954-israeli-weather").
+function slugFromHostname(host) {
+    const h = String(host || '');
+    return /^[a-z0-9]+(-[a-z0-9]+)+$/.test(h) ? h.replace(/-/g, '_') : null;
+}
+
+// The add-on's own slug (e.g. "a0d7b954_israeli_weather"), or null outside HA.
+async function resolveAddonSlug({ supervisor, hostname }) {
+    if (supervisor) {
+        try {
+            const info = await supervisor();
+            const slug = info && info.data && info.data.slug;
+            if (slug) return String(slug);
+        } catch (e) { /* fall back to the hostname */ }
+    }
+    return slugFromHostname(hostname);
+}
+
 function readOptions() {
     const file = process.env.OPTIONS_FILE || '/data/options.json';
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -124,6 +142,8 @@ async function main() {
         dryRun
     };
     const version = process.env.ADDON_VERSION || 'dev';
+    opts.addon = token ? await resolveAddonSlug({ supervisor: () => supGet('/addons/self/info'), hostname: process.env.HOSTNAME }) : null;
+    if (opts.addon) console.log(`add-on slug: ${opts.addon}`);
 
     let home;
     try { home = await resolveHome({ options: envHome || options, supervisor: () => supGet('/core/api/config') }); }
@@ -189,4 +209,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error(`runner crashed: ${e && e.stack || e}`); process.exit(1); });
 
-module.exports = { createFailureTracker, runOnce, resolveHome, nextFireMs, hasHomeOverride, readOptions, main };
+module.exports = { createFailureTracker, runOnce, resolveHome, nextFireMs, hasHomeOverride, readOptions, slugFromHostname, resolveAddonSlug, main };

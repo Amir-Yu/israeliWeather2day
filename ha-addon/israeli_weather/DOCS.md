@@ -34,6 +34,14 @@ type: custom:rain-radar-card
 entity: sensor.rain_radar_summary
 ```
 
+For the radar map in a dashboard tile (any user, no port 8443), add the **Rain Radar Map** card from the same download:
+
+```yaml
+type: custom:rain-radar-map-card
+```
+
+The add-on's sidebar panel is available to every HA user, not only admins.
+
 ## Data sources
 
 While the add-on runs: IMS about 1 radar list plus 1-2 radar PNGs per 5 minutes (two after a restart), the town forecast per 30 minutes and the town list per 24 hours; Open-Meteo 1 request per 5 minutes with your Home latitude/longitude rounded to 3 decimals (about 100 m). With the map open, your browser also loads map tiles and radar (IMS via the add-on's proxy), RainViewer and Open-Meteo. OpenWeatherMap only if you set `owm_api_key`.

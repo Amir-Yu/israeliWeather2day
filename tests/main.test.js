@@ -148,3 +148,14 @@ test('failure tracker marks unknown once after 3 failed rounds, re-arms on succe
     await track(false); await track(false); await track(false);
     assert.strictEqual(n, 2);
 });
+
+test('add-on slug: Supervisor first, hostname fallback', async () => {
+    const { slugFromHostname, resolveAddonSlug } = require('../runner/main');
+    assert.strictEqual(slugFromHostname('a0d7b954-israeli-weather'), 'a0d7b954_israeli_weather');
+    assert.strictEqual(slugFromHostname('local-israeli-weather'), 'local_israeli_weather');
+    assert.strictEqual(slugFromHostname('MacBook.local'), null);
+    assert.strictEqual(slugFromHostname(undefined), null);
+    assert.strictEqual(await resolveAddonSlug({ supervisor: async () => ({ data: { slug: 'abc_israeli_weather' } }), hostname: 'x-y' }), 'abc_israeli_weather');
+    assert.strictEqual(await resolveAddonSlug({ supervisor: async () => { throw new Error('403'); }, hostname: 'a0d7b954-israeli-weather' }), 'a0d7b954_israeli_weather');
+    assert.strictEqual(await resolveAddonSlug({ supervisor: null, hostname: 'nohyphen' }), null);
+});

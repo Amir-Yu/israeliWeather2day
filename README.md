@@ -88,6 +88,12 @@ entity: sensor.rain_radar_summary
 
 Options (`title`, `show_current`, `show_hourly`, `show_bars`) are in the card's README.
 
+The same download also has the **Rain Radar Map** card: the live radar map in a dashboard tile, loaded through HA's login (no port 8443, works for non-admin users). It needs add-on 1.6.0 or newer:
+
+```yaml
+type: custom:rain-radar-map-card
+```
+
 <img src="docs/images/card-dark.png" alt="Rain Radar Card: rain headline, 6-hour rain bars, walk windows, current conditions and next hours" width="380">
 
 ## Blueprint

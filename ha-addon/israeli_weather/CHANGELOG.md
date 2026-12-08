@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- The **Rain radar** sidebar panel is now available to every HA user, not only admins.
+- `sensor.rain_radar_summary` has a new `addon` attribute (the add-on's slug). The new **Rain Radar Map** card in [rain-radar-card](https://github.com/Amir-Yu/rain-radar-card) reads it to show the radar map on a dashboard through HA's login. It needs no port 8443 or certificate and works for non-admin users.
+- Small map tiles (up to 480 px tall and 420 px wide) hide the locate and refresh buttons and the layer tag, so the frame time stays readable.
+
 ## 1.5.5
 
 - OpenWeatherMap layers make far fewer API calls. Each tile is one call, and every page load used to fetch all of them again. Tiles are now cached on the server and in the browser for 10 minutes, and the add-on makes at most `owm_rate_limit` calls per minute (default 25). Over the cap, tiles show empty for a minute. After a "too many requests" answer from OWM, it stops calling for 10 minutes.

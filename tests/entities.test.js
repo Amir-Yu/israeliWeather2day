@@ -132,3 +132,8 @@ test('language he: summary, detail and walk windows in Hebrew; en unchanged', ()
     // numbers (states) are language-independent
     assert.deepStrictEqual([he.raining, he.stops_in, he.starts_in], [en.raining, en.stops_in, en.starts_in]);
 });
+
+test('addon slug is published on the summary attributes only when known', () => {
+    assert.strictEqual(run(build(), { opts: { addon: 'a0d7b954_israeli_weather' } }).attributes.addon, 'a0d7b954_israeli_weather');
+    assert.ok(!('addon' in run(build()).attributes));
+});

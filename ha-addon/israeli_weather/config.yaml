@@ -1,5 +1,5 @@
 name: Israeli Weather Radar
-version: "1.5.5"
+version: "1.6.0"
 slug: israeli_weather
 description: Rain radar (RainViewer + IMS) with IMS forecast in the HA sidebar, plus rain sensors (rain now / soon / summary) published to Home Assistant.
 url: https://github.com/Amir-Yu/israeliWeather2day
@@ -14,6 +14,8 @@ ingress: true
 ingress_port: 8002
 panel_icon: mdi:weather-pouring
 panel_title: Rain radar
+# Every HA user (not only admins) gets the sidebar panel, and the dashboard map card can open it
+panel_admin: false
 # HTTPS for dashboard Webpage cards (no HA login on this port: keep it LAN-only)
 ports:
   8443/tcp: 8443

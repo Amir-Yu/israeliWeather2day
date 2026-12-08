@@ -242,7 +242,13 @@ They apply to every page opened at `/` (sidebar panel and port 8443).
 Precedence: **URL params > add-on options > settings saved in the page**. Blank options don't override.
 The server does this with a relative redirect (`./?…`), so it stays inside the Ingress prefix.
 
-**2. Dashboard cards with their own params** need the HTTPS port (`https: true`; it serves the
+**2. Rain Radar Map card (recommended for dashboards, add-on 1.6.0+).** `custom:rain-radar-map-card` from the
+rain-radar-card repo opens an ingress session itself (`supervisor/ingress/info` + `/session` websocket commands,
+revalidated every minute) and sets the `ingress_session` cookie, then iframes the ingress URL. Non-admins may call
+those commands because `panel_admin: false`. The card finds the add-on via the `addon` attribute (the slug) that the
+runner puts on `sensor.rain_radar_summary`. Small tiles (≤480px tall and ≤420px wide) hide the locate/refresh buttons and layer tag.
+
+**3. Webpage (iframe) cards with their own params** need the HTTPS port (`https: true`; it serves the
 HA certificate from `/ssl` and reloads it daily). Ingress URLs aren't reliable in cards: they
 need a short-lived ingress session cookie. Port 8443 has **no HA login**, so don't forward it on the router.
 ```yaml
