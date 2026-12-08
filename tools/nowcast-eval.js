@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Score the radar nowcast against what the radar showed later, using the archived IMS frames
-// (server.py saves them to radar-archive/). It runs the *same* code as the app: the nowcast
-// functions are read out of app.js, so a change there is what gets scored here.
+// (server.py saves them to radar-archive/). It runs the *same* code as the app
+// (ha-addon/israeli_weather/app/nowcast.js), so a change there is what gets scored here.
 //
 //   node tools/nowcast-eval.js                         # all archived days, spots all over Israel
 //   node tools/nowcast-eval.js --at 32.08,34.78        # one spot (e.g. home) + start/stop timing
@@ -25,8 +25,8 @@ const AT = opt('--at', null)?.split(',').map(Number);
 const DAYS = Number(opt('--days', 0));
 const SETS = args.flatMap((a, i) => a === '--set' ? [args[i + 1]] : []);
 
-// ── Load the nowcast code from app.js (shared with the HA runner) ────
-const NC = loadNowcast({ appJs: path.join(ROOT, 'ha-addon', 'israeli_weather', 'app', 'app.js'), imsBase: 'https://ims.gov.il', sets: SETS });
+// ── The nowcast (ha-addon/israeli_weather/app/nowcast.js, shared with the page and the HA runner) ──
+const NC = loadNowcast({ imsBase: 'https://ims.gov.il', sets: SETS });
 
 // ── Frames ────────────────────────────────────────────────────────────
 if (!fs.existsSync(DIR)) { console.error(`No archive at ${DIR}. Run server.py for a while first.`); process.exit(1); }

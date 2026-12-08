@@ -142,7 +142,7 @@ class OwmTiles:
 OWM = OwmTiles(lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY), OWM_RATE_LIMIT)
 
 # Only these files are served (not NOTES, backups, the archive…)
-STATIC_FILES = {"/" + FILE, "/app.js"}
+STATIC_FILES = {"/" + FILE, "/app.js", "/nowcast.js"}
 
 # One persistent opener per target domain — keeps load-balancer cookies alive
 _openers = {}

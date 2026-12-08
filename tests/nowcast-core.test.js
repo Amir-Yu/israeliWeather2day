@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { decodePNG, loadNowcast, gridLoaderFromHttp } = require('../ha-addon/israeli_weather/app/tools/nowcast-core');
 
@@ -88,12 +87,6 @@ test('gridLoaderFromHttp caches by url and decodes to a grid', async () => {
     assert.strictEqual(calls, 1);
     assert.strictEqual(a, b);
     assert.strictEqual(a.length, 470 * 470);
-});
-
-test('a missing marker in app.js throws a clear error', () => {
-    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nc-')), 'app.js');
-    fs.writeFileSync(f, 'const nothing = 1;\n');
-    assert.throws(() => loadNowcast({ appJs: f, imsBase: IMS }), /app\.js changed: can't find/);
 });
 
 test('ncMotion gives each area its own motion (one area moves east, another south)', () => {

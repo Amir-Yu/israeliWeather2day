@@ -1,10 +1,8 @@
-// Shared nowcast core: loads the rain-nowcast code straight out of app.js (so the browser app,
-// the eval tool and the Home Assistant runner all run the *same* functions), plus a minimal
-// PNG decoder and an HTTP grid loader for Node. No dependencies.
+// Node side of the nowcast: a minimal PNG decoder and an HTTP grid loader, plus loadNowcast(),
+// which builds ../nowcast.js (the same code the web page runs) with them. No dependencies.
 
-const fs = require('fs');
-const path = require('path');
 const zlib = require('zlib');
+const { createNowcast } = require('../nowcast');
 
 // ── Minimal PNG decoder (8-bit palette / RGB / RGBA, non-interlaced) ──
 function decodePNG(buf) {
@@ -54,7 +52,7 @@ function gridLoaderFromHttp(fetchFn = (...a) => globalThis.fetch(...a), toGrid) 
             if (!resp.ok) throw new Error(`radar image HTTP ${resp.status}: ${url}`);
             const png = decodePNG(Buffer.from(await resp.arrayBuffer()));
             if (png.w !== 940 || png.h !== 940) throw new Error(`unexpected radar image size ${png.w}x${png.h}: ${url}`);
-            conv ??= loadNowcast({ imsBase: '', loadGrid: () => null }).ncGridFromRGBA;   // app.js's own RGBA → grid
+            conv ??= createNowcast().ncGridFromRGBA;   // nowcast.js's own RGBA → grid
             return conv(png.data);
         })();
         p.catch(() => cache.delete(url));
@@ -64,34 +62,26 @@ function gridLoaderFromHttp(fetchFn = (...a) => globalThis.fetch(...a), toGrid) 
     };
 }
 
-// ── Pull the nowcast code out of app.js ──
-function loadNowcast({ appJs = path.join(__dirname, '..', 'app.js'), imsBase, loadGrid, sets = [], fetchFn } = {}) {
-    let src = fs.readFileSync(appJs, 'utf8');
-    const cut = (from, to, after = 0) => {
-        const s = src.indexOf(from, after), e = s < 0 ? -1 : src.indexOf(to, s);
-        if (s < 0 || e < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}"`);
-        return src.slice(s, e);
-    };
+// ── The nowcast, wired for Node ──
+// imsBase: IMS host for the radar list and images. loadGrid: url → grid (default: fetch + decode PNG).
+// sets: ['NC_WET_FRAC=0.2', …] overrides (tools/nowcast-eval.js --set). fetchFn: fetch to use.
+function parseSets(sets) {
+    const overrides = {};
     for (const s of sets) {
-        const [k, v] = s.split('=');
-        const re = new RegExp(`const ${k} = [^;]+;`);
-        if (!re.test(src)) throw new Error(`--set: no "const ${k} = …;" in app.js`);
-        src = src.replace(re, `const ${k} = ${v};`);
+        const m = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(\S.*?)\s*$/.exec(s);
+        if (!m) throw new Error(`--set: expected NAME=number, got "${s}"`);
+        const v = Number(m[2]);
+        if (!Number.isFinite(v)) throw new Error(`--set: ${m[1]} must be a number, got "${m[2]}"`);
+        overrides[m[1]] = v;
     }
-    const rainEnd = src.indexOf('function renderRainNowcast');
-    const code = `const IMS_RADAR_API = imsBase + '/en/radar_satellite/1';\n`
-        + cut('const imsRadarBounds', '\n') + '\n'
-        + cut('function parseIMSDateTime', 'const AUTO_REFRESH_INTERVAL') + '\n'
-        + cut('const OPEN_METEO_API', 'function renderRainNowcast') + '\n'
-        + cut('const hhmm = d =>', 'let forecastRequest', Math.max(rainEnd, 0)) + '\n'
-        + 'ncLoadGrid = loadGrid;\n'
-        + `return { fetchRainSlots, describeRain, findWalkWindows, dryRunStart, RAIN_MIN_DRY_MIN, ncForecast, ncMotion,
-            ncGridFromRGBA, parseIMSDateTime, NC_WET_FRAC, NC_NO_MOTION, RAIN_BAR_MINUTES };`;
-    // Radar image urls in app.js are 'proxy-ims' + file_name: point them at the real IMS host.
+    return overrides;
+}
+
+function loadNowcast({ imsBase, loadGrid, sets = [], fetchFn } = {}) {
     let NC;
-    const base = loadGrid || gridLoaderFromHttp(fetchFn, (...a) => NC.ncGridFromRGBA(...a));
-    NC = new Function('imsBase', 'loadGrid', code)(imsBase, url => base(url.replace(/^proxy-ims/, imsBase)));
+    const grid = loadGrid || gridLoaderFromHttp(fetchFn, (...a) => NC.ncGridFromRGBA(...a));
+    NC = createNowcast({ imsBase, loadGrid: grid, fetch: fetchFn, overrides: parseSets(sets) });
     return NC;
 }
 
-module.exports = { decodePNG, loadNowcast, gridLoaderFromHttp };
+module.exports = { decodePNG, loadNowcast, gridLoaderFromHttp, parseSets };

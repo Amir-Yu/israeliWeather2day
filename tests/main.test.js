@@ -36,9 +36,9 @@ function mkFetch({ radarListFails = false, imsFails = false } = {}) {
     };
 }
 
-function setup() {
+function setup(fetchFn) {
     ims._resetCache();
-    const NC = loadNowcast({ imsBase: IMS });
+    const NC = loadNowcast({ imsBase: IMS, fetchFn });
     const newest = NC.parseIMSDateTime(frames[frames.length - 1].forecast_time);
     const published = [];
     const publisher = { publish: async s => { published.push(s); }, close: async () => {} };
@@ -46,16 +46,20 @@ function setup() {
 }
 
 async function run(extra, fetchOpts, home = { lat: 32.08, lon: 34.78 }) {
-    const { NC, nowMs, published, publisher } = setup();
+    const fetchFn = mkFetch(fetchOpts);
+    const { NC, nowMs, published, publisher } = setup(fetchFn);
     const realNow = Date.now, realFetch = globalThis.fetch;
     Date.now = () => nowMs;
+    // Everything must go through the injected fetch: the global one fails the test if called.
+    let globalCalls = 0;
+    globalThis.fetch = async url => { globalCalls++; throw new Error('global fetch used: ' + url); };
     const lines = [], realLog = console.log;
     console.log = l => lines.push(l);
     try {
-        const r = await runOnce({ NC, fetchFn: mkFetch(fetchOpts), home, publisher, opts: {}, nowMs, ...extra });
-        assert.strictEqual(globalThis.fetch, realFetch, 'global fetch restored');
+        const r = await runOnce({ NC, fetchFn, home, publisher, opts: {}, nowMs, ...extra });
+        assert.strictEqual(globalCalls, 0, 'global fetch never called');
         return { r, published, lines };
-    } finally { Date.now = realNow; console.log = realLog; }
+    } finally { Date.now = realNow; console.log = realLog; globalThis.fetch = realFetch; }
 }
 
 test('radar list failure still publishes model only', async () => {
@@ -85,13 +89,15 @@ test('IMS failure still publishes with ims null', async () => {
 });
 
 test('everything fails: ok false, nothing published', async () => {
-    const { NC, nowMs, published, publisher } = setup();
-    const lines = [], realLog = console.log;
+    const offline = async () => { throw new Error('offline'); };
+    const { NC, nowMs, published, publisher } = setup(offline);
+    const lines = [], realLog = console.log, realErr = console.error;
     console.log = l => lines.push(l);
+    console.error = () => {};             // the nowcast logs its own fetch failures
     try {
-        const r = await runOnce({ NC, fetchFn: async () => { throw new Error('offline'); }, home: { lat: 32.08, lon: 34.78 }, publisher, opts: {}, nowMs });
+        const r = await runOnce({ NC, fetchFn: offline, home: { lat: 32.08, lon: 34.78 }, publisher, opts: {}, nowMs });
         assert.strictEqual(r.ok, false);
-    } finally { console.log = realLog; }
+    } finally { console.log = realLog; console.error = realErr; }
     assert.strictEqual(published.length, 0);
     assert.strictEqual(lines[0], 'rain: no data starts_in=- conf=-');
 });

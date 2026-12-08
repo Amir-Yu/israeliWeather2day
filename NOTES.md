@@ -12,8 +12,8 @@ OWM_API_KEY=<your key> python3 ha-addon/israeli_weather/app/server.py   # option
 ```
 Personal deployment details (hosts etc.) live in `NOTES.local.md`, which is git-ignored.
 
-The app has a single copy, in `ha-addon/israeli_weather/app/` (`app.js`, the HTML, `server.py`, `runner/`,
-`tools/nowcast-core.js`). Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so that is where the
+The app has a single copy, in `ha-addon/israeli_weather/app/` (`app.js`, `nowcast.js`, the HTML, `server.py`,
+`runner/`, `tools/nowcast-core.js`). Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so that is where the
 code lives. The repo root holds tests, docs and dev-only tools (`tools/nowcast-eval.js`).
 
 ---
@@ -155,7 +155,9 @@ the rain areas was measured (5 frame pairs, rain moving east ~6 km / 10 min).
 ## Rain start/stop & walk windows (forecast card)
 
 - **Next ~60 min: radar nowcast** done in the browser from the IMSRadar PNGs
-  (`fetchRadarRain` / `ncForecast` in app.js):
+  (`fetchRadarRain` / `ncForecast` in `nowcast.js`). `nowcast.js` has no DOM code and is the one copy the page,
+  the HA runner and `tools/nowcast-eval.js` all run: the page passes it a canvas-based image loader,
+  Node (`tools/nowcast-core.js`) a PNG decoder. Edge cases are pinned in `tests/nowcast.test.js`. Method:
   1. Latest frame and one 10–25 min older, 2×2 max-pooled to a 470×470 grid (~1.3 km cells);
      colour → rough rate (teal/blue ~1, green ~4, yellow ~12, red ~30 mm/h).
      IMS sometimes publishes the same image twice, so identical frames are skipped.
@@ -189,7 +191,7 @@ checking every 5 min and keeping 30 days (`ARCHIVE_DAYS`, `0` = off). Dry frames
 node tools/nowcast-eval.js                         # all archived days, ~600 spots across Israel
 node tools/nowcast-eval.js --at 32.08,34.78        # one spot + how early/late rain start/stop was called
 node tools/nowcast-eval.js --days 7                # last 7 days only
-node tools/nowcast-eval.js --set NC_WET_FRAC=0.2   # try another value for any NC_* constant in app.js
+node tools/nowcast-eval.js --set NC_WET_FRAC=0.2   # try another value (names: TUNABLES in nowcast.js)
 node tools/nowcast-eval.js --dir ./ha-archive      # a copy of the add-on's /data/radar-archive
 ```
 TODO: an easy way to pull the add-on's archive to the Mac (its `/data` isn't visible from the SSH add-on

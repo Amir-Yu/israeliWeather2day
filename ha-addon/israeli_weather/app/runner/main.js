@@ -14,33 +14,27 @@ const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 
 const fmt = v => (v === null || v === undefined ? '-' : v);
 
-// One round. fetchFn is installed as the global fetch for the call (the core's slot fetchers use it).
-async function runOnce({ NC, fetchFn, home, publisher, opts = {}, nowMs = Date.now() }) {
-    const realFetch = globalThis.fetch;
+// One round. NC carries its own fetch (see loadNowcast in main); fetchFn is used for the IMS forecast.
+async function runOnce({ NC, fetchFn = globalThis.fetch, home, publisher, opts = {}, nowMs = Date.now() }) {
     const log = opts.dryRun ? console.error : console.log;   // keep stdout pure JSON in dry-run
-    if (fetchFn) globalThis.fetch = fetchFn;
-    try {
-        let res = null;
-        try { res = await NC.fetchRainSlots(home.lat, home.lon); }
-        catch (e) { console.warn(`nowcast failed: ${e && e.message ? e.message : e}`); }
-        if (!res) {
-            log('rain: no data starts_in=- conf=-');
-            return { ok: false, source: 'no data' };
-        }
-        let ims = null;
-        try { ims = await fetchIms(home.lat, home.lon, { fetchFn: globalThis.fetch, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
-        catch (e) { ims = null; }
-        const states = computeStates(NC, res, ims, nowMs, {
-            soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang, addon: opts.addon
-        });
-        if (opts.dryRun) process.stdout.write(JSON.stringify(states, null, 2) + '\n');
-        else if (publisher) await publisher.publish(states);
-        const source = states.attributes.source;
-        log(`rain: ${source} starts_in=${fmt(states.starts_in)} conf=${fmt(states.confidence)}`);
-        return { ok: true, source };
-    } finally {
-        globalThis.fetch = realFetch;
+    let res = null;
+    try { res = await NC.fetchRainSlots(home.lat, home.lon); }
+    catch (e) { console.warn(`nowcast failed: ${e && e.message ? e.message : e}`); }
+    if (!res) {
+        log('rain: no data starts_in=- conf=-');
+        return { ok: false, source: 'no data' };
     }
+    let ims = null;
+    try { ims = await fetchIms(home.lat, home.lon, { fetchFn, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
+    catch (e) { ims = null; }
+    const states = computeStates(NC, res, ims, nowMs, {
+        soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang, addon: opts.addon
+    });
+    if (opts.dryRun) process.stdout.write(JSON.stringify(states, null, 2) + '\n');
+    else if (publisher) await publisher.publish(states);
+    const source = states.attributes.source;
+    log(`rain: ${source} starts_in=${fmt(states.starts_in)} conf=${fmt(states.confidence)}`);
+    return { ok: true, source };
 }
 
 // supervisor: async () => HA core config ({ latitude, longitude }).
@@ -172,7 +166,7 @@ async function main() {
         publisher = createPublisher({ mode, mqtt, rest: { base: SUPERVISOR, token, fetchFn: globalThis.fetch }, lang, version });
     }
 
-    const NC = loadNowcast({ imsBase: IMS_BASE });
+    const NC = loadNowcast({ imsBase: IMS_BASE, fetchFn });
     let running = false, timer = null, stopping = false;
     const track = createFailureTracker(publisher, 3);
     const round = async () => {
