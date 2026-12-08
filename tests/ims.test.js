@@ -1,7 +1,7 @@
 process.env.TZ = 'Asia/Jerusalem';
 const test = require('node:test');
 const assert = require('node:assert');
-const ims = require('../runner/ims');
+const ims = require('../ha-addon/israeli_weather/app/runner/ims');
 const locations = require('./fixtures/ims/locations_info.json');
 const forecast = require('./fixtures/ims/forecast_data_1.json');
 

@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { loadNowcast } = require('../tools/nowcast-core');
-const ims = require('../runner/ims');
-const { runOnce, resolveHome } = require('../runner/main');
+const { loadNowcast } = require('../ha-addon/israeli_weather/app/tools/nowcast-core');
+const ims = require('../ha-addon/israeli_weather/app/runner/ims');
+const { runOnce, resolveHome } = require('../ha-addon/israeli_weather/app/runner/main');
 
 const FIX = path.join(__dirname, 'fixtures');
 const IMS = 'https://ims.gov.il';
@@ -110,7 +110,7 @@ test('resolveHome falls back to supervisor config', async () => {
 });
 
 test('nextFireMs lands on minute = 1 mod 5, second 30, strictly later', () => {
-    const { nextFireMs } = require('../runner/main');
+    const { nextFireMs } = require('../ha-addon/israeli_weather/app/runner/main');
     const t = new Date(2026, 11, 6, 20, 26, 30).getTime();
     const n = new Date(nextFireMs(t));
     assert.deepStrictEqual([n.getMinutes(), n.getSeconds()], [31, 30]);
@@ -120,7 +120,7 @@ test('nextFireMs lands on minute = 1 mod 5, second 30, strictly later', () => {
 
 test('options.json home_lat/home_lon counts as an override without a token', () => {
     const os = require('os');
-    const { hasHomeOverride, readOptions } = require('../runner/main');
+    const { hasHomeOverride, readOptions } = require('../ha-addon/israeli_weather/app/runner/main');
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'opt-')), 'options.json');
     fs.writeFileSync(f, JSON.stringify({ home_lat: 32.08, home_lon: 34.78 }));
     const prev = process.env.OPTIONS_FILE;
@@ -135,7 +135,7 @@ test('options.json home_lat/home_lon counts as an override without a token', () 
 });
 
 test('failure tracker marks unknown once after 3 failed rounds, re-arms on success', async () => {
-    const { createFailureTracker } = require('../runner/main');
+    const { createFailureTracker } = require('../ha-addon/israeli_weather/app/runner/main');
     let n = 0;
     const track = createFailureTracker({ markUnknown: async () => { n++; } }, 3);
     await track(false); await track(false);
@@ -150,7 +150,7 @@ test('failure tracker marks unknown once after 3 failed rounds, re-arms on succe
 });
 
 test('add-on slug: Supervisor first, hostname fallback', async () => {
-    const { slugFromHostname, resolveAddonSlug } = require('../runner/main');
+    const { slugFromHostname, resolveAddonSlug } = require('../ha-addon/israeli_weather/app/runner/main');
     assert.strictEqual(slugFromHostname('a0d7b954-israeli-weather'), 'a0d7b954_israeli_weather');
     assert.strictEqual(slugFromHostname('local-israeli-weather'), 'local_israeli_weather');
     assert.strictEqual(slugFromHostname('MacBook.local'), null);

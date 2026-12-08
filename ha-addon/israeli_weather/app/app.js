@@ -1,6 +1,6 @@
         // Warn if served from file:// — CDNs may block tile requests without a Referer
         if (window.location.protocol === 'file:') {
-            console.warn('%c[Rain Radar] Opened from file:// — run: python3 server.py', 'color:orange;font-weight:bold');
+            console.warn('%c[Rain Radar] Opened from file:// — run: python3 ha-addon/israeli_weather/app/server.py', 'color:orange;font-weight:bold');
         }
 
         // Parse URL parameters

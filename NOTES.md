@@ -3,14 +3,18 @@
 ## Running
 
 ```bash
-python3 server.py
+python3 ha-addon/israeli_weather/app/server.py      # run from the repo root
 # Opens http://localhost:8002/rain-radar-combined-stable2.html
-OWM_API_KEY=<your key> python3 server.py   # optional: OpenWeatherMap layers (key stays server-side)
-# …or put OWM_API_KEY=<your key> in a git-ignored .env next to server.py (read at startup)
+OWM_API_KEY=<your key> python3 ha-addon/israeli_weather/app/server.py   # optional: OpenWeatherMap layers (key stays server-side)
+# …or put OWM_API_KEY=<your key> in a git-ignored .env in the folder you run it from (read at startup)
 # OWM_RATE_LIMIT=25 (default): max OWM tile calls per minute from this server. The free key is
 # blocked above 60/min across every instance using it. Tiles are cached 10 min in memory.
 ```
 Personal deployment details (hosts etc.) live in `NOTES.local.md`, which is git-ignored.
+
+The app has a single copy, in `ha-addon/israeli_weather/app/` (`app.js`, the HTML, `server.py`, `runner/`,
+`tools/nowcast-core.js`). Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so that is where the
+code lives. The repo root holds tests, docs and dev-only tools (`tools/nowcast-eval.js`).
 
 ---
 
@@ -178,7 +182,7 @@ the rain areas was measured (5 frame pairs, rain moving east ~6 km / 10 min).
 
 ### Scoring & tuning the nowcast
 
-`server.py` saves every IMSRadar frame to `radar-archive/YYYY-MM-DD/` (add-on: `/data/radar-archive`),
+`server.py` saves every IMSRadar frame to `radar-archive/YYYY-MM-DD/` in the folder you run it from (add-on: `/data/radar-archive`),
 checking every 5 min and keeping 30 days (`ARCHIVE_DAYS`, `0` = off). Dry frames are ~0.5 KB, rainy ones ~40 KB.
 
 ```bash
@@ -189,7 +193,7 @@ node tools/nowcast-eval.js --set NC_WET_FRAC=0.2   # try another value for any N
 node tools/nowcast-eval.js --dir ./ha-archive      # a copy of the add-on's /data/radar-archive
 ```
 TODO: an easy way to pull the add-on's archive to the Mac (its `/data` isn't visible from the SSH add-on
-by default). Until then the Mac's own `python3 server.py` collects whenever it runs.
+by default). Until then the Mac's own dev server collects whenever it runs.
 It reads the nowcast functions straight out of `app.js`, so it always scores the shipped code.
 "Truth" is the radar itself at the later time, not a rain gauge. Compare against the
 "rain-stays-put" column: a change only helps if the nowcast column goes up there too.
@@ -224,7 +228,7 @@ No separate certificate or open port is needed.
 - `server.py` serves the app at `/`, reads `PORT`, and doesn't open a browser when `HEADLESS=1`.
 
 Release (everyone, including the maintainer, updates through HA's add-on store):
-1. `ha-addon/sync.sh` (no argument) to refresh `ha-addon/israeli_weather/app/`, then `node --test tests/`.
+1. `node --test tests/` (optional: `ha-addon/deploy.sh <user>@<ha-host>` to try it on HA first).
 2. Bump `version` in `ha-addon/israeli_weather/config.yaml` and add a `CHANGELOG.md` entry.
    HA only offers an update when the version goes up.
 3. Commit and push to `main`.

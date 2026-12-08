@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { decodePNG, loadNowcast, gridLoaderFromHttp } = require('../tools/nowcast-core');
+const { decodePNG, loadNowcast, gridLoaderFromHttp } = require('../ha-addon/israeli_weather/app/tools/nowcast-core');
 
 const FIX = path.join(__dirname, 'fixtures', 'radar');
 const IMS = 'https://ims.example';

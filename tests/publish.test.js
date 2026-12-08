@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { EventEmitter } = require('node:events');
-const { createPublisher, AVAILABILITY_TOPIC, ONLINE, OFFLINE } = require('../runner/publish');
+const { createPublisher, AVAILABILITY_TOPIC, ONLINE, OFFLINE } = require('../ha-addon/israeli_weather/app/runner/publish');
 
 function fakeClient() {
     const c = new EventEmitter();

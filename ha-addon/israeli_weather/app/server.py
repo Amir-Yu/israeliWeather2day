@@ -21,8 +21,8 @@ DIR = os.path.dirname(os.path.abspath(__file__))
 FILE = "rain-radar-combined-stable2.html"
 
 
-def load_dotenv(path=os.path.join(DIR, ".env")):
-    """Local dev: KEY=value lines from a gitignored .env (e.g. OWM_API_KEY).
+def load_dotenv(path=".env"):
+    """Local dev: KEY=value lines from a gitignored .env in the current folder (the repo root).
     Real environment variables win. Not used by the add-on (it has options)."""
     try:
         with open(path) as f:
@@ -72,7 +72,8 @@ DEFAULTS = default_params(load_options())
 
 # Radar archive: every IMSRadar frame is saved so the nowcast can be scored and tuned later
 # (tools/nowcast-eval.js). ~0.5 KB per dry frame, ~40 KB per rainy one (≈ 11 MB per rainy day).
-ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR") or os.path.join(DIR, "radar-archive")
+# Dev default is ./radar-archive in the current folder (the repo root), never inside the add-on folder.
+ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR") or os.path.abspath("radar-archive")
 # 0 = archiving off. Add-on option "archive_days" wins over the env var (the add-on image sets 0).
 ARCHIVE_DAYS = int(load_options().get("archive_days", os.environ.get("ARCHIVE_DAYS", "30")))
 IMS = "https://ims.gov.il"

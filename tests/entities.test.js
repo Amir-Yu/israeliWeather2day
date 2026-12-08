@@ -1,8 +1,8 @@
 process.env.TZ = 'Asia/Jerusalem';
 const test = require('node:test');
 const assert = require('node:assert');
-const { loadNowcast } = require('../tools/nowcast-core');
-const { intensityOf, computeStates, entityDefs, MODEL_CONFIDENCE } = require('../runner/entities');
+const { loadNowcast } = require('../ha-addon/israeli_weather/app/tools/nowcast-core');
+const { intensityOf, computeStates, entityDefs, MODEL_CONFIDENCE } = require('../ha-addon/israeli_weather/app/runner/entities');
 
 const NC = loadNowcast({ imsBase: 'https://ims.gov.il' });
 const NOW = Date.UTC(2026, 11, 6, 10, 0, 0);

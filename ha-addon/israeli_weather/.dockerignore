@@ -1,0 +1,4 @@
+__pycache__/
+.env
+radar-archive/
+.DS_Store

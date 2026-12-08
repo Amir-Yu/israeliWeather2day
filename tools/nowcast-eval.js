@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { decodePNG, loadNowcast } = require('./nowcast-core');
+const { decodePNG, loadNowcast } = require('../ha-addon/israeli_weather/app/tools/nowcast-core');
 
 // ── Arguments ─────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
@@ -26,7 +26,7 @@ const DAYS = Number(opt('--days', 0));
 const SETS = args.flatMap((a, i) => a === '--set' ? [args[i + 1]] : []);
 
 // ── Load the nowcast code from app.js (shared with the HA runner) ────
-const NC = loadNowcast({ appJs: path.join(ROOT, 'app.js'), imsBase: 'https://ims.gov.il', sets: SETS });
+const NC = loadNowcast({ appJs: path.join(ROOT, 'ha-addon', 'israeli_weather', 'app', 'app.js'), imsBase: 'https://ims.gov.il', sets: SETS });
 
 // ── Frames ────────────────────────────────────────────────────────────
 if (!fs.existsSync(DIR)) { console.error(`No archive at ${DIR}. Run server.py for a while first.`); process.exit(1); }

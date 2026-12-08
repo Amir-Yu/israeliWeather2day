@@ -39,7 +39,7 @@ const opts = (extra = {}) => ({
 });
 
 test.describe('mqtt client', { skip }, () => {
-    const { connectMqtt } = require('../runner/mqtt');
+    const { connectMqtt } = require('../ha-addon/israeli_weather/app/runner/mqtt');
     const clients = [];
     const make = (extra) => { const c = connectMqtt(opts(extra)); clients.push(c); return c; };
 
@@ -140,7 +140,7 @@ test.describe('mqtt client', { skip }, () => {
 });
 
 test.describe('mqtt auth', { skip }, () => {
-    const { connectMqtt } = require('../runner/mqtt');
+    const { connectMqtt } = require('../ha-addon/israeli_weather/app/runner/mqtt');
     const AUTH = 'mq-auth';
     const AUTH_PORT = 18831;
     test.before(async () => {
@@ -184,7 +184,7 @@ test.describe('mqtt auth', { skip }, () => {
 
 test('dead connection (no PINGRESP) is destroyed after 1.5x keepalive', async () => {
     const net = require('node:net');
-    const { connectMqtt } = require('../runner/mqtt');
+    const { connectMqtt } = require('../ha-addon/israeli_weather/app/runner/mqtt');
     const srv = net.createServer((s) => {
         s.on('data', (d) => { if (d[0] >> 4 === 1) s.write(Buffer.from([0x20, 0x02, 0x00, 0x00])); });   // CONNACK, ignore PINGREQ
         s.on('error', () => {});
@@ -201,7 +201,7 @@ test('dead connection (no PINGRESP) is destroyed after 1.5x keepalive', async ()
 
 test('connack timeout destroys the socket and reconnects', async () => {
     const net = require('node:net');
-    const { connectMqtt } = require('../runner/mqtt');
+    const { connectMqtt } = require('../ha-addon/israeli_weather/app/runner/mqtt');
     let accepted = 0, closed = 0;
     const srv = net.createServer(sock => { accepted++; sock.on('data', () => {}); sock.on('close', () => closed++); sock.on('error', () => {}); });
     await new Promise(r => srv.listen(0, '127.0.0.1', r));

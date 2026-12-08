@@ -9,7 +9,7 @@ import threading
 import unittest
 import urllib.error
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "ha-addon", "israeli_weather", "app"))
 import server  # noqa: E402
 
 

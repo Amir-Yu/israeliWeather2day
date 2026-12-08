@@ -126,7 +126,7 @@ Credits: [Israel Meteorological Service](https://ims.gov.il) (radar and forecast
 
 Developer notes are in [NOTES.md](NOTES.md). Run the tests with `node --test tests/`.
 
-Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so the app copy in `ha-addon/israeli_weather/app/` is committed. After changing `server.py`, `app.js`, the HTML, `runner/`, `tools/nowcast-core.js` or `card/`, run `ha-addon/sync.sh` (with no argument) to refresh it. `tests/addon-sync.test.js` fails with "run ha-addon/sync.sh" when the copy is stale.
+Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so the app's code lives in `ha-addon/israeli_weather/app/` (there is no other copy). Run it locally from the repo root with `python3 ha-addon/israeli_weather/app/server.py`.
 
 ## License
 
