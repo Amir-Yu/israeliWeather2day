@@ -235,7 +235,9 @@
 
         async function fetchRadarRain(lat, lon, endTime, fetchOpts) {
             try {
-                const json = await (await doFetch(IMS_RADAR_API, fetchOpts)).json();
+                const resp = await doFetch(IMS_RADAR_API, fetchOpts);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const json = await resp.json();
                 const items = (json.data?.types?.IMSRadar || [])
                     .map(it => ({ t: parseIMSDateTime(it.forecast_time), url: imsBase + it.file_name }))
                     .sort((a, b) => a.t - b.t);
