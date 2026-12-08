@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.2
+
+- The page is now `index.html`. Links and dashboard embeds that use the old name (`rain-radar-combined-stable2.html`) are redirected to it, with their URL parameters kept.
+- Security fix: the add-on's web server answered `HEAD` requests for any file in its folder, including `server.py`. `HEAD` now follows the same rules as `GET`.
+- When IMS can't be reached, the rain nowcast logs `HTTP 502` instead of a confusing JSON error.
+- Add-on options are read once at start-up.
+
 ## 1.6.1
 
 - Internal clean-up, no change in behaviour. The page script is split into smaller files under `js/`, and the rain nowcast is one shared file used by both the page and the sensors.
