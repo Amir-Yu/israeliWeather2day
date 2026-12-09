@@ -144,14 +144,42 @@ function addRainViewerLayers(data) {
     }
 }
 
+// Over the add-on's OWM call cap, the server answers with a 1×1 empty PNG, and
+// a failed upstream call is a 502. Leaflet counts both as done and never asks
+// again, so parts of the layer stayed blank after a zoom or pan. Reload such
+// tiles later, while they are still on the map.
+const OWM_RETRY_MS = 20000;
+function retryEmptyOwmTiles(layer) {
+    const retry = (e) => {
+        const img = e.tile;
+        setTimeout(() => {
+            if (!img.isConnected || !map.hasLayer(layer)) return;  // panned/zoomed away
+            img.style.display = '';
+            img.src = layer.getTileUrl(e.coords) + '?retry=' + Date.now();
+        }, OWM_RETRY_MS + Math.random() * 10000);
+    };
+    layer.on('tileload', (e) => {
+        if (e.tile.naturalWidth === 1) retry(e);  // real OWM tiles are 256×256
+    });
+    layer.on('tileerror', retry);
+}
+
+// OWM's cloud and precipitation fields are coarse, so above zoom 7 Leaflet
+// scales up the zoom-7 tiles instead of asking for new ones. Zooming in and out
+// then reuses the same few cached tiles instead of spending API calls (and
+// hitting the cap) on every zoom level.
+const OWM_MAX_NATIVE_ZOOM = 7;
+
 function initOWMLayers() {
     const base = 'proxy-owm';
     if (owmPrecipLayer) map.removeLayer(owmPrecipLayer);
     if (owmCloudLayer) map.removeLayer(owmCloudLayer);
     owmPrecipLayer = L.tileLayer(`${base}/precipitation_new/{z}/{x}/{y}.png`,
-        { opacity: owmOpacity, zIndex: 180, maxZoom: 19 });
+        { opacity: owmOpacity, zIndex: 180, maxNativeZoom: OWM_MAX_NATIVE_ZOOM, maxZoom: 19 });
     owmCloudLayer = L.tileLayer(`${base}/clouds_new/{z}/{x}/{y}.png`,
-        { opacity: owmOpacity, zIndex: 160, maxZoom: 19 });
+        { opacity: owmOpacity, zIndex: 160, maxNativeZoom: OWM_MAX_NATIVE_ZOOM, maxZoom: 19 });
+    retryEmptyOwmTiles(owmPrecipLayer);
+    retryEmptyOwmTiles(owmCloudLayer);
     if (owmPrecipEnabled) map.addLayer(owmPrecipLayer);
     if (owmCloudEnabled) map.addLayer(owmCloudLayer);
 }
