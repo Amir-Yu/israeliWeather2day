@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4
+
+- With the Latitude and Longitude options left blank, the map now opens on your Home Assistant Home location at zoom 10 (or your Zoom option), instead of the middle of Israel. A centre in the page URL or in the options still wins.
+- OpenWeatherMap layers: tiles left blank after zooming or panning (over the per-minute call cap, or when OWM fails) are loaded again after 20-30 seconds. Above zoom 7 the layers scale up the zoom-7 tiles, so zooming uses cached tiles instead of new API calls.
+
 ## 1.6.3
 
 - Small map tiles (dashboard cards up to 480 px tall) have a choice of timeline layouts through the new `tl=` URL parameter: `compact` (default: time beside the frame strip, buttons below), `stacked`, `row` (the old single row) or `minimal` (only ‹ ▶ ›). The Rain Radar Map card sets it with `timeline_layout:`.

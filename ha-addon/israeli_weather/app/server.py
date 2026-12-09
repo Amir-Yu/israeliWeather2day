@@ -61,17 +61,66 @@ def default_params(opts):
         v = opts.get(key)
         if v not in (None, ""):
             p[key] = str(v)
-    for key, param in (("rainviewer", "rv"), ("ims", "ims"), ("composite", "comp"), ("play", "play")):
+    for key, param in (
+        ("rainviewer", "rv"),
+        ("ims", "ims"),
+        ("composite", "comp"),
+        ("play", "play"),
+    ):
         if isinstance(opts.get(key), bool):
             p[param] = "1" if opts[key] else "0"
     # Anything else, raw: e.g. "tools=0&timeline=0&embed=1"
-    for k, v in urllib.parse.parse_qsl(opts.get("extra_params") or "", keep_blank_values=True):
+    for k, v in urllib.parse.parse_qsl(
+        opts.get("extra_params") or "", keep_blank_values=True
+    ):
         p[k] = v
     return p
 
 
 OPTIONS = load_options()  # read once, at start-up
 DEFAULTS = default_params(OPTIONS)
+
+# Blank lat/lng options: centre the map on Home Assistant's Home location instead of all of Israel.
+# Asked from the Supervisor (needs homeassistant_api) on the first page load, kept once found.
+# HA core may still be starting with the add-on, so a failed ask is retried a minute later.
+SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+HOME_ZOOM = "10"
+_home = {"centre": None, "tried": 0.0}
+
+
+def fetch_ha_home():
+    """(lat, lng) of HA's Home location, or None."""
+    req = urllib.request.Request(
+        "http://supervisor/core/api/config",
+        headers={"Authorization": "Bearer " + SUPERVISOR_TOKEN},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            cfg = json.load(r)
+        lat, lng = float(cfg["latitude"]), float(cfg["longitude"])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("HA Home location unavailable:", e)
+        return None
+    return (lat, lng) if (lat, lng) != (0.0, 0.0) else None
+
+
+def ha_home(fetch=fetch_ha_home, clock=time.monotonic):
+    if _home["centre"] is None and SUPERVISOR_TOKEN and clock() - _home["tried"] >= 60:
+        _home["tried"] = clock()
+        _home["centre"] = fetch()
+    return _home["centre"]
+
+
+def page_defaults(given_keys):
+    """DEFAULTS, plus HA's Home as the map centre when neither the options nor the URL set one."""
+    p = dict(DEFAULTS)
+    if not {"lat", "lng"} & (p.keys() | given_keys):
+        home = ha_home()
+        if home:
+            p["lat"], p["lng"] = f"{home[0]:.5f}", f"{home[1]:.5f}"
+            p.setdefault("zoom", HOME_ZOOM)
+    return p
+
 
 # Radar archive: every IMSRadar frame is saved so the nowcast can be scored and tuned later
 # (tools/nowcast-eval.js). ~0.5 KB per dry frame, ~40 KB per rainy one (≈ 11 MB per rainy day).
@@ -87,11 +136,17 @@ PROXY_ROUTES = {
 
 # OpenWeatherMap tiles: the server adds the key, so it never reaches the browser.
 # Key from the add-on option "owm_api_key" or the OWM_API_KEY env var; blank = layers hidden.
-OWM_API_KEY = (OPTIONS.get("owm_api_key") or os.environ.get("OWM_API_KEY") or "").strip()
-OWM_TILE = re.compile(r"^/proxy-owm/(precipitation_new|clouds_new)/\d{1,2}/\d{1,7}/\d{1,7}\.png$")
+OWM_API_KEY = (
+    OPTIONS.get("owm_api_key") or os.environ.get("OWM_API_KEY") or ""
+).strip()
+OWM_TILE = re.compile(
+    r"^/proxy-owm/(precipitation_new|clouds_new)/\d{1,2}/\d{1,7}/\d{1,7}\.png$"
+)
 # Every tile is one OWM API call (free plan: 60/min per key, then the key gets blocked).
 # Cap per instance; keep the sum of all instances sharing a key under 60.
-OWM_RATE_LIMIT = int(OPTIONS.get("owm_rate_limit") or os.environ.get("OWM_RATE_LIMIT") or 25)
+OWM_RATE_LIMIT = int(
+    OPTIONS.get("owm_rate_limit") or os.environ.get("OWM_RATE_LIMIT") or 25
+)
 OWM_TILE_TTL = 600  # OWM's layers change about every 10 minutes
 # 1x1 transparent PNG, served instead of a tile when over the cap (Leaflet stretches it).
 EMPTY_PNG = bytes.fromhex(
@@ -106,7 +161,15 @@ class OwmTiles:
     60 s; after a 429 from OWM, no calls for `backoff` seconds. Over the cap or
     backing off: an empty tile the browser keeps for a minute."""
 
-    def __init__(self, fetch_tile, limit, ttl=OWM_TILE_TTL, max_tiles=1000, backoff=600, clock=time.monotonic):
+    def __init__(
+        self,
+        fetch_tile,
+        limit,
+        ttl=OWM_TILE_TTL,
+        max_tiles=1000,
+        backoff=600,
+        clock=time.monotonic,
+    ):
         self.fetch_tile, self.limit, self.ttl = fetch_tile, limit, ttl
         self.max_tiles, self.backoff, self.clock = max_tiles, backoff, clock
         self.cache = {}  # path → (fetched_at, body, content_type)
@@ -130,22 +193,33 @@ class OwmTiles:
             if e.code == 429:
                 with self.lock:
                     self.blocked_until = self.clock() + self.backoff
-                print(f"OWM: 429 too many requests, no tile calls for {self.backoff // 60} min")
+                print(
+                    f"OWM: 429 too many requests, no tile calls for {self.backoff // 60} min"
+                )
             raise
         with self.lock:
             now = self.clock()
             if len(self.cache) >= self.max_tiles:
-                self.cache = {p: v for p, v in self.cache.items() if now - v[0] < self.ttl}
-                while len(self.cache) >= self.max_tiles:  # all still fresh: drop the oldest
+                self.cache = {
+                    p: v for p, v in self.cache.items() if now - v[0] < self.ttl
+                }
+                while (
+                    len(self.cache) >= self.max_tiles
+                ):  # all still fresh: drop the oldest
                     del self.cache[min(self.cache, key=lambda p: self.cache[p][0])]
             self.cache[path] = (now, body, ctype)
         return body, ctype, self.ttl
 
 
-OWM = OwmTiles(lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY), OWM_RATE_LIMIT)
+OWM = OwmTiles(
+    lambda p: fetch("https://tile.openweathermap.org/map", p + "?appid=" + OWM_API_KEY),
+    OWM_RATE_LIMIT,
+)
 
 # Only these files are served (not NOTES, backups, the archive…)
-STATIC_FILES = {"/" + FILE, "/style.css"} | {"/js/" + f for f in os.listdir(os.path.join(DIR, "js")) if f.endswith(".js")}
+STATIC_FILES = {"/" + FILE, "/style.css"} | {
+    "/js/" + f for f in os.listdir(os.path.join(DIR, "js")) if f.endswith(".js")
+}
 
 # One persistent opener per target domain — keeps load-balancer cookies alive
 _openers = {}
@@ -167,7 +241,9 @@ BROWSER_HEADERS = {
 
 
 def fetch(target, path, timeout=10):
-    req = urllib.request.Request(target + path, headers={**BROWSER_HEADERS, "Referer": target + "/"})
+    req = urllib.request.Request(
+        target + path, headers={**BROWSER_HEADERS, "Referer": target + "/"}
+    )
     with _get_opener(target).open(req, timeout=timeout) as resp:
         return resp.read(), resp.headers.get("Content-Type", "application/octet-stream")
 
@@ -178,7 +254,9 @@ def archive_radar_once():
     items = json.loads(body)["data"]["types"].get("IMSRadar", [])
     saved = 0
     for it in items:
-        name = os.path.basename(it["file_name"])        # IMSRadar4GIS_202612061640_0.png (Israel time)
+        name = os.path.basename(
+            it["file_name"]
+        )  # IMSRadar4GIS_202612061640_0.png (Israel time)
         m = re.search(r"_(\d{4})(\d{2})(\d{2})\d{4}_", name)
         if not m:
             continue
@@ -194,7 +272,9 @@ def archive_radar_once():
             f.write(data)
         os.replace(path + ".tmp", path)
         saved += 1
-    cutoff = time.strftime("%Y-%m-%d", time.localtime(time.time() - ARCHIVE_DAYS * 86400))
+    cutoff = time.strftime(
+        "%Y-%m-%d", time.localtime(time.time() - ARCHIVE_DAYS * 86400)
+    )
     for d in os.listdir(ARCHIVE_DIR) if os.path.isdir(ARCHIVE_DIR) else []:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and d < cutoff:
             shutil.rmtree(os.path.join(ARCHIVE_DIR, d), ignore_errors=True)
@@ -226,7 +306,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # edits to js/*.js / the HTML show up without a hard refresh.
         # OWM tiles are the exception: each refetch is an API call, so the browser keeps them.
         max_age = getattr(self, "_max_age", None)
-        self.send_header("Cache-Control", f"max-age={max_age}" if max_age else "no-cache")
+        self.send_header(
+            "Cache-Control", f"max-age={max_age}" if max_age else "no-cache"
+        )
         self._max_age = None  # keep-alive: the same handler serves the next request
         super().end_headers()
 
@@ -248,10 +330,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # stays inside the ingress prefix.
             given = urllib.parse.parse_qsl(self.path[2:], keep_blank_values=True)
             have = {k for k, _ in given}
-            missing = [(k, v) for k, v in DEFAULTS.items() if k not in have]
+            missing = [(k, v) for k, v in page_defaults(have).items() if k not in have]
             if missing:
                 self.send_response(302)
-                self.send_header("Location", "./?" + urllib.parse.urlencode(given + missing))
+                self.send_header(
+                    "Location", "./?" + urllib.parse.urlencode(given + missing)
+                )
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -277,9 +361,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.send_error(404)
                 return
             try:
-                body, ctype, max_age = OWM.get(path[len("/proxy-owm"):])
+                body, ctype, max_age = OWM.get(path[len("/proxy-owm") :])
             except Exception as e:
-                self.send_error(502, type(e).__name__)  # no upstream URL (holds the key) in errors
+                self.send_error(
+                    502, type(e).__name__
+                )  # no upstream URL (holds the key) in errors
                 return
             self.send_response(200)
             self.send_header("Content-Type", ctype)
@@ -326,7 +412,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         except Exception as e:
-            self.send_error(502, type(e).__name__)  # no upstream URL (may hold a key) in errors
+            self.send_error(
+                502, type(e).__name__
+            )  # no upstream URL (may hold a key) in errors
 
 
 def start_https():
@@ -345,7 +433,9 @@ def start_https():
     httpsd = socketserver.ThreadingTCPServer(("", HTTPS_PORT), Handler)
     # Handshake lazily, in each request's own thread, so a slow client can't
     # block the accept loop.
-    httpsd.socket = ctx.wrap_socket(httpsd.socket, server_side=True, do_handshake_on_connect=False)
+    httpsd.socket = ctx.wrap_socket(
+        httpsd.socket, server_side=True, do_handshake_on_connect=False
+    )
     threading.Thread(target=httpsd.serve_forever, daemon=True).start()
 
     def reload_daily():  # pick up DuckDNS / Let's Encrypt renewals without a restart

@@ -1,8 +1,8 @@
 configuration:
   theme: {name: Theme, description: "UI theme (light / dark / auto)."}
   map: {name: Base map, description: "street / satellite / dark."}
-  lat: {name: Latitude, description: "Initial map centre."}
-  lng: {name: Longitude, description: "Initial map centre."}
+  lat: {name: Latitude, description: "Initial map centre. Blank = your Home Assistant Home location (zoom 10 unless zoom is set)."}
+  lng: {name: Longitude, description: "Initial map centre. Blank = your Home Assistant Home location."}
   zoom: {name: Zoom, description: "Initial zoom (3-19)."}
   rainviewer: {name: RainViewer layer, description: "Global radar on/off."}
   ims: {name: IMS radar layer, description: "IMS radar (שה\"מ) on/off."}

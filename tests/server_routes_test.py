@@ -9,7 +9,10 @@ import threading
 import unittest
 import urllib.parse
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "ha-addon", "israeli_weather", "app"))
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(__file__), "..", "ha-addon", "israeli_weather", "app"),
+)
 import server  # noqa: E402
 
 
@@ -54,33 +57,109 @@ class PageRoutesTest(unittest.TestCase):
         old = "/" + server.OLD_FILE
         self.assertEqual(self.get(old)[:2], (301, "index.html"))
         self.assertEqual(self.get(old + "?")[:2], (301, "index.html"))
-        self.assertEqual(self.get(old + "?embed=1&theme=dark&lat=32.0")[:2], (301, "index.html?embed=1&theme=dark&lat=32.0"))
-        self.assertEqual(self.get(old + "?q=a%26b%20c&x")[:2], (301, "index.html?q=a%26b%20c&x"), "query passed through as-is")
+        self.assertEqual(
+            self.get(old + "?embed=1&theme=dark&lat=32.0")[:2],
+            (301, "index.html?embed=1&theme=dark&lat=32.0"),
+        )
+        self.assertEqual(
+            self.get(old + "?q=a%26b%20c&x")[:2],
+            (301, "index.html?q=a%26b%20c&x"),
+            "query passed through as-is",
+        )
 
     def test_old_name_redirect_stays_inside_the_ingress_prefix(self):
         location = self.get("/" + server.OLD_FILE + "?embed=1")[1]
         base = "https://ha.example/api/hassio_ingress/TOKEN/" + server.OLD_FILE
-        self.assertEqual(urllib.parse.urljoin(base, location), "https://ha.example/api/hassio_ingress/TOKEN/index.html?embed=1")
+        self.assertEqual(
+            urllib.parse.urljoin(base, location),
+            "https://ha.example/api/hassio_ingress/TOKEN/index.html?embed=1",
+        )
 
     def test_near_misses_do_not_redirect(self):
-        for p in ("/" + server.OLD_FILE + "x", "/x/" + server.OLD_FILE, "/" + server.OLD_FILE.upper(), "/rain-radar-combined-stable2"):
+        for p in (
+            "/" + server.OLD_FILE + "x",
+            "/x/" + server.OLD_FILE,
+            "/" + server.OLD_FILE.upper(),
+            "/rain-radar-combined-stable2",
+        ):
             self.assertEqual(self.get(p)[0], 404, p)
 
     def test_addon_defaults_apply_to_root_but_not_to_the_old_name(self):
         server.DEFAULTS = {"theme": "dark"}
         status, location, *_ = self.get("/?embed=1")
         self.assertEqual((status, location), (302, "./?embed=1&theme=dark"))
-        self.assertEqual(self.get("/" + server.OLD_FILE + "?embed=1")[:2], (301, "index.html?embed=1"))
+        self.assertEqual(
+            self.get("/" + server.OLD_FILE + "?embed=1")[:2],
+            (301, "index.html?embed=1"),
+        )
 
+    def test_blank_centre_uses_ha_home(self):
+        saved = (server.SUPERVISOR_TOKEN, dict(server._home))
+        try:
+            server.SUPERVISOR_TOKEN = "t"
+            server._home.update(centre=(32.08531, 34.78177), tried=0.0)
+            self.assertEqual(
+                self.get("/?embed=1")[:2],
+                (302, "./?embed=1&lat=32.08531&lng=34.78177&zoom=10"),
+            )
+            server.DEFAULTS = {"zoom": "7"}
+            self.assertEqual(
+                self.get("/")[:2],
+                (302, "./?zoom=7&lat=32.08531&lng=34.78177"),
+                "zoom option kept",
+            )
+            self.assertEqual(self.get("/?lat=31&lng=35")[:2], (302, "./?lat=31&lng=35&zoom=7"), "URL centre wins (e.g. the card)")
+            server.DEFAULTS = {"lat": "31.0", "lng": "35.0"}
+            self.assertEqual(
+                self.get("/")[:2], (302, "./?lat=31.0&lng=35.0"), "option centre wins"
+            )
+        finally:
+            server.SUPERVISOR_TOKEN = saved[0]
+            server._home.clear()
+            server._home.update(saved[1])
 
+    def test_ha_home_lookup_retries_after_a_minute(self):
+        saved = (server.SUPERVISOR_TOKEN, dict(server._home))
+        try:
+            server.SUPERVISOR_TOKEN = "t"
+            server._home.update(centre=None, tried=0.0)
+            calls, now = [], [1000.0]
+            answers = [None, (32.0, 35.0)]
+            fetch = lambda: calls.append(1) or answers[len(calls) - 1]
+            clock = lambda: now[0]
+            self.assertIsNone(server.ha_home(fetch, clock))
+            self.assertIsNone(
+                server.ha_home(fetch, clock), "no second ask within the minute"
+            )
+            now[0] += 60
+            self.assertEqual(server.ha_home(fetch, clock), (32.0, 35.0))
+            self.assertEqual(server.ha_home(fetch, clock), (32.0, 35.0))
+            self.assertEqual(len(calls), 2, "cached once found")
+            server.SUPERVISOR_TOKEN = ""
+            server._home.update(centre=None, tried=0.0)
+            self.assertIsNone(server.ha_home(fetch, clock), "outside HA: never asks")
+            self.assertEqual(len(calls), 2)
+        finally:
+            server.SUPERVISOR_TOKEN = saved[0]
+            server._home.clear()
+            server._home.update(saved[1])
 
     def test_head_follows_the_same_rules_as_get(self):
         head = lambda p: self.get(p, "HEAD")
         for p in ("/", "/?embed=1", "/index.html", "/style.css", "/js/main.js"):
             status, _, _, body = head(p)
             self.assertEqual((status, body), (200, b""), p)
-        self.assertEqual(head("/" + server.OLD_FILE + "?embed=1")[:2], (301, "index.html?embed=1"))
-        for p in ("/server.py", "/runner/main.js", "/tools/nowcast-core.js", "/js/", "/js/../server.py", "/.env"):
+        self.assertEqual(
+            head("/" + server.OLD_FILE + "?embed=1")[:2], (301, "index.html?embed=1")
+        )
+        for p in (
+            "/server.py",
+            "/runner/main.js",
+            "/tools/nowcast-core.js",
+            "/js/",
+            "/js/../server.py",
+            "/.env",
+        ):
             self.assertEqual(head(p)[0], 404, p)
 
 
