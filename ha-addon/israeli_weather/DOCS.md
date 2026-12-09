@@ -2,11 +2,14 @@
 
 Rain radar map in the sidebar, plus rain entities for Home Assistant.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R5W72C4HNU)
+
 ## Setup
 
 1. Start the add-on and turn on "Show in sidebar".
 2. Optional: set `owm_api_key` (free OpenWeatherMap key) for the extra layers. Each map tile is one API call; the add-on caches tiles for 10 minutes and makes at most `owm_rate_limit` calls per minute (default 25). Over that, tiles show empty for a minute. If another app uses the same key, keep the total under the free plan's 60 per minute.
-3. For the rain entities, keep `sensors` on. They use MQTT when a broker is available, otherwise the REST API. Set `home_lat` / `home_lon` or leave blank for your Home location.
+3. The map opens on your Home Assistant home location. The Base map option (or the buttons on the map) can be `auto`: street by day, dark from sunset to sunrise.
+4. For the rain entities, keep `sensors` on. They use MQTT when a broker is available, otherwise the REST API. Set `home_lat` / `home_lon` or leave blank for your Home location.
 
 ## Entities
 
@@ -52,5 +55,7 @@ Credits: Israel Meteorological Service, Open-Meteo, RainViewer, OpenWeatherMap, 
 
 - Radar frames are 5-10 minutes old. For 1-5 minute reactions use a local rain sensor.
 - The HTTPS port 8443 has no Home Assistant login: keep it on your LAN.
+
+If this add-on is useful to you, you can support it on [Ko-fi](https://ko-fi.com/R5W72C4HNU).
 
 Full documentation and the blueprint: https://github.com/Amir-Yu/israeliWeather2day

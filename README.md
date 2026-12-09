@@ -2,12 +2,15 @@
 
 A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a rain nowcast published as Home Assistant entities, two Lovelace cards and a notification blueprint.
 
-- **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers.
+- **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers. Street, satellite and dark base maps, plus **Auto** (street by day, dark from sunset to sunrise). It opens on your Home Assistant home location.
 - **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary.
 - **Lovelace cards** ([separate repo](https://github.com/Amir-Yu/rain-radar-card), one HACS install):
   - **Rain Radar**: the nowcast on any dashboard.
   - **Rain Radar Map**: the live radar map in a dashboard tile, through HA's login, for every user (admin or not).
 - **Blueprint** that sends a phone notification shortly before rain arrives.
+- Hebrew or English entity names and sensor text (`language` option).
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R5W72C4HNU)
 
 ![Radar map with IMS and RainViewer layers over Israel](docs/images/map-desktop.jpg)
 
@@ -17,6 +20,13 @@ A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a r
 </tr></table>
 
 *The radar map in the HA sidebar, the forecast panel with the rain prediction, and the same on a phone.*
+
+<table><tr>
+<td width="68%"><img src="docs/images/map-dark.jpg" alt="Dark base map with the radar controls: Street, Satellite, Dark and Auto"></td>
+<td width="32%"><img src="docs/images/map-tile.jpg" alt="The map as a small dashboard tile with the compact timeline"></td>
+</tr></table>
+
+*The dark base map and the new Auto choice, and the map as a small dashboard tile with the compact timeline.*
 
 ## Install
 
@@ -29,7 +39,7 @@ Or add it by hand: Settings, Add-ons, Add-on Store, three-dot menu, Repositories
 
 | Option | Default | What it does |
 |--------|---------|--------------|
-| `theme`, `map`, `lat`, `lng`, `zoom` | blank | Initial look and map position |
+| `theme`, `map`, `lat`, `lng`, `zoom` | blank | Initial look and map position. `map` is `street`, `satellite`, `dark` or `auto` (street by day, dark at night). Blank `lat`/`lng` opens on your Home Assistant home location (zoom 10) |
 | `rainviewer`, `ims`, `composite` | blank | Radar layers on/off |
 | `play` | blank | Start the animation playing |
 | `city` | blank | Forecast place: `auto` (nearest) or an IMS location id (1 Jerusalem, 3 Haifa, 31 Eilat) |
@@ -61,6 +71,8 @@ Published through MQTT (auto-discovered) when an MQTT broker is available, other
 | `sensor.rain_radar_summary` | one-line headline. Attributes: `detail`, `walk_windows`, `slots`, `source`, `updated`, `ims` |
 
 All entities belong to one device, "Rain radar". The IDs are `<domain>.rain_radar_<key>` with the keys `raining`, `rain_soon`, `starts_in`, `stops_in`, `intensity`, `confidence` and `summary`, whatever the `language` setting.
+
+**How the prediction works.** A short, plain-language explanation of the radar nowcast (motion tracking, the model fallback, accuracy and limits) is in [docs/how-the-prediction-works.md](docs/how-the-prediction-works.md).
 
 **How confidence works.** Confidence is the share of the radar echo at the predicted start time (0-100%). Predictions that come only from the forecast model (no radar echo, for example beyond the radar horizon or when radar is down) get a fixed 30%. With the default `soon_confidence` of 50, `rain_soon` therefore fires only from radar. Lower `soon_confidence` to 30 or less to also get model-based heads-ups. `starts_in` is 0 only while it is raining.
 
@@ -96,7 +108,13 @@ The same download also has the **Rain Radar Map** card: the live radar map in a 
 type: custom:rain-radar-map-card
 ```
 
-<img src="docs/images/card-dark.png" alt="Rain Radar Card: rain headline, 6-hour rain bars, walk windows, current conditions and next hours" width="380">
+Small tiles have a choice of timeline layouts (`timeline_layout`) and frame-time styles (`time_format`), from add-on 1.6.3. See the card's README.
+
+<p>
+<img src="docs/images/card-light.png" alt="Rain Radar Card, light theme" width="300">
+<img src="docs/images/card-dark.png" alt="Rain Radar Card, dark theme: rain headline, 6-hour rain bars, walk windows, current conditions and next hours" width="300">
+</p>
+<img src="docs/images/map-card.png" alt="Rain Radar Map card: the radar map in a dashboard tile" width="480">
 
 ## Blueprint
 
@@ -127,6 +145,12 @@ Credits: [Israel Meteorological Service](https://ims.gov.il) (radar and forecast
 Developer notes are in [NOTES.md](NOTES.md). Run the tests with `node --test tests/`.
 
 Home Assistant builds the add-on from `ha-addon/israeli_weather/` only, so the app's code lives in `ha-addon/israeli_weather/app/` (there is no other copy). Run it locally from the repo root with `python3 ha-addon/israeli_weather/app/server.py`.
+
+## Support
+
+This is a free hobby project. If it keeps you dry, you can buy me a coffee:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/R5W72C4HNU)
 
 ## License
 
