@@ -1,6 +1,6 @@
 configuration:
   theme: {name: Theme, description: "UI theme (light / dark / auto)."}
-  map: {name: Base map, description: "street / satellite / dark."}
+  map: {name: Base map, description: "street / satellite / dark / auto (street by day, dark from sunset to sunrise)."}
   lat: {name: Latitude, description: "Initial map centre. Blank = your Home Assistant Home location (zoom 10 unless zoom is set)."}
   lng: {name: Longitude, description: "Initial map centre. Blank = your Home Assistant Home location."}
   zoom: {name: Zoom, description: "Initial zoom (3-19)."}

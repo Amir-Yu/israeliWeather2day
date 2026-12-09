@@ -46,7 +46,7 @@ added to the HTML; `server.py` serves every `js/*.js` (and nothing else from tha
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `lat`, `lng`, `zoom` | numbers | Initial map center & zoom |
-| `map` | `street` \| `satellite` \| `dark` | Base map type |
+| `map` | `street` \| `satellite` \| `dark` \| `auto` | Base map type (`auto`: street by day, dark from sunset to sunrise) |
 | `ims` | `0` \| `1` | IMS layer on/off |
 | `cal` | flag (no value needed) | Show IMS bounds calibration panel |
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.5
+
+- New **Auto** base map: Street tiles by day, Dark tiles from sunset to sunrise, switching by itself on a page left open. Pick it in the Map buttons, with `map=auto` in the URL or with the Base map option.
+
 ## 1.6.4
 
 - With the Latitude and Longitude options left blank, the map now opens on your Home Assistant Home location at zoom 10 (or your Zoom option), instead of the middle of Israel. A centre in the page URL or in the options still wins.

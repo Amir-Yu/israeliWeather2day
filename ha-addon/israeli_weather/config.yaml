@@ -1,5 +1,5 @@
 name: Israeli Weather Radar
-version: "1.6.4"
+version: "1.6.5"
 slug: israeli_weather
 description: Rain radar (RainViewer + IMS) with IMS forecast in the HA sidebar, plus rain sensors (rain now / soon / summary) published to Home Assistant.
 url: https://github.com/Amir-Yu/israeliWeather2day
@@ -36,7 +36,7 @@ options:
   language: en
 schema:
   theme: list(light|dark|auto)?
-  map: list(street|satellite|dark)?
+  map: list(street|satellite|dark|auto)?
   lat: float?
   lng: float?
   zoom: int(3,19)?

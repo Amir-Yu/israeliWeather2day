@@ -284,11 +284,19 @@ async function toggleRadarLayer(source, enabled) {
 }
 
 // Switch map type
-function switchMapType(type) {
+// Put the right tile layer on the map for the current choice; re-adds tiles only when it changes.
+function showBaseLayer(type) {
+    const c = map.getCenter();
+    const shown = resolveMapType(type, c.lat, c.lng, new Date());
+    if (shown === shownMapType && map.hasLayer(baseMaps[shown])) return;
     Object.values(baseMaps).forEach(layer => map.removeLayer(layer));
+    baseMaps[shown].addTo(map);
+    shownMapType = shown;
+}
 
-    if (baseMaps[type]) {
-        baseMaps[type].addTo(map);
+function switchMapType(type) {
+    if (type === 'auto' || baseMaps[type]) {
+        showBaseLayer(type);
         currentMapType = type;
         store.setItem('mapType', type);
 
@@ -299,6 +307,15 @@ function switchMapType(type) {
         updateUrl();
     }
 }
+
+// Auto map: follow sunrise/sunset on a page left open (and at once when a sleeping tab wakes).
+function refreshAutoMap() {
+    if (currentMapType === 'auto') showBaseLayer('auto');
+}
+setInterval(refreshAutoMap, 60000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshAutoMap();
+});
 
 // Theme mode functionality
 let currentTheme = store.getItem('themeMode') || 'light';

@@ -27,7 +27,7 @@ async function initRadarApp() {
 
     // Map type
     const mapType = params.get('map') || savedMapType;
-    if (baseMaps[mapType]) {
+    if (mapType === 'auto' || baseMaps[mapType]) {
         switchMapType(mapType);
     }
 
