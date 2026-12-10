@@ -254,6 +254,11 @@ def archive_radar_once():
     items = json.loads(body)["data"]["types"].get("IMSRadar", [])
     saved = 0
     for it in items:
+        # a path on the IMS host only: IMS + "@other.host/x" would change the host
+        if not isinstance(it.get("file_name"), str) or not it["file_name"].startswith(
+            "/"
+        ):
+            continue
         name = os.path.basename(
             it["file_name"]
         )  # IMSRadar4GIS_202612061640_0.png (Israel time)
