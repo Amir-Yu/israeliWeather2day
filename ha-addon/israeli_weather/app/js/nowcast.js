@@ -8,12 +8,35 @@
     // IMS official bounds from ims.gov.il source (set_satellite_radar_on_map):
     const imsRadarBounds     = [[29.4468656950938161, 31.7662931774178858], [34.5318966003582659, 37.8648132475530090]];
 
+    // Israel's offset from UTC (hours) at a UTC instant, from the time-zone database (Intl), so the
+    // summer-time switches (late March, late October) are exact. Without time-zone data (a Node
+    // built with small-icu) it falls back to a month rule: +3 h Apr–Sep, +2 h Oct–Mar.
+    let israelFormat;
+    try {
+        israelFormat = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Jerusalem', hourCycle: 'h23',
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+    } catch (e) { israelFormat = null; }
+    function israelOffsetHours(utcMs) {
+        if (israelFormat) {
+            const p = {};
+            for (const { type, value } of israelFormat.formatToParts(new Date(utcMs))) p[type] = value;
+            const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+            const h = Math.round((wall - utcMs) / 3600000);
+            if (h === 2 || h === 3) return h;
+        }
+        const month = new Date(utcMs).getUTCMonth(); // 0-indexed
+        return (month >= 3 && month <= 8) ? 3 : 2;
+    }
+
     // Parse an IMS "YYYY-MM-DD HH:MM:SS" string (Israel local time) → Unix UTC seconds
     function parseIMSDateTime(str) {
-        const d = new Date(str.replace(' ', 'T') + 'Z'); // parse digits as-is (UTC)
-        const month = d.getUTCMonth(); // 0-indexed
-        const offsetHours = (month >= 3 && month <= 8) ? 3 : 2; // IDT Apr-Sep, IST Oct-Mar
-        return Math.floor(d.getTime() / 1000) - offsetHours * 3600;
+        const wall = new Date(str.replace(' ', 'T') + 'Z').getTime(); // the digits as if they were UTC
+        let utc = wall - israelOffsetHours(wall - 2 * 3600000) * 3600000;
+        const h = israelOffsetHours(utc);                // right side of a switch: check once more
+        utc = wall - h * 3600000;
+        return Math.floor(utc / 1000);
     }
 
     // Numbers that may be overridden, e.g. createNowcast({ overrides: { NC_WET_FRAC: 0.2 } })
@@ -239,6 +262,8 @@
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const json = await resp.json();
                 const items = (json.data?.types?.IMSRadar || [])
+                    // a path on the IMS host only ("/…"): imsBase + "@other.host/x" would change the host
+                    .filter(it => typeof it.file_name === 'string' && it.file_name.startsWith('/'))
                     .map(it => ({ t: parseIMSDateTime(it.forecast_time), url: imsBase + it.file_name }))
                     .sort((a, b) => a.t - b.t);
                 if (!items.length) return null;

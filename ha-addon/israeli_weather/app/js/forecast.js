@@ -83,6 +83,21 @@ async function fetchForecast(cityId, fetchOpts) {
     }
 }
 
+// <span class="cls">text</span>, the text set as text
+function textSpan(cls, text) {
+    const s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    return s;
+}
+
+// "<value><span class="fc-unit">unit</span><after>" without parsing any of it as HTML
+function setValueWithUnit(id, value, unit, after = '') {
+    const parts = [String(value), textSpan('fc-unit', unit)];
+    if (after) parts.push(after);
+    document.getElementById(id).replaceChildren(...parts);
+}
+
 function renderForecast(data) {
     if (!data) return;
 
@@ -117,8 +132,9 @@ function renderForecast(data) {
         document.getElementById('fcTemp').textContent     = `${current.temperature}°`;
         document.getElementById('fcHumidity').textContent = `${current.relative_humidity}%`;
         document.getElementById('fcUV').textContent       = daily.maximum_uvi || current.u_v_i_max || '0';
-        document.getElementById('fcWind').innerHTML       = `${current.wind_speed}<span class="fc-unit"> km/h</span> ${windDirArrow(current.wind_direction_id)}`;
-        document.getElementById('fcGust').innerHTML       = `${current.gust_speed}<span class="fc-unit"> km/h</span>`;
+        // IMS values go in as text (never HTML): the page runs inside Home Assistant's origin
+        setValueWithUnit('fcWind', current.wind_speed, ' km/h', ' ' + windDirArrow(current.wind_direction_id));
+        setValueWithUnit('fcGust', current.gust_speed, ' km/h');
     }
 
     const cityName = forecastLocations.find(c => c.id === forecastCityId)?.name || '';
@@ -148,9 +164,9 @@ function renderForecast(data) {
         const hourStr = `${String(h.hour).padStart(2,'0')}:00`;
         const item = document.createElement('div');
         item.className = 'fc-hour';
-        item.innerHTML = `<span class="fc-h-hour">${hourStr}</span>`
-            + `<span class="fc-h-icon" aria-hidden="true">${weatherCodeIcon(h.data.weather_code, h.hour)}</span>`
-            + `<span class="fc-h-temp">${h.data.temperature}°</span>`;
+        const icon = textSpan('fc-h-icon', weatherCodeIcon(h.data.weather_code, h.hour));
+        icon.setAttribute('aria-hidden', 'true');
+        item.append(textSpan('fc-h-hour', hourStr), icon, textSpan('fc-h-temp', `${h.data.temperature}°`));
         item.setAttribute('aria-label', `${hourStr}: ${h.data.temperature} degrees`);
         strip.appendChild(item);
     });

@@ -6,7 +6,8 @@
     <title>מכ"ם גשם משולב - Combined Rain Radar</title>
     
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <!-- Send referrer so CDNs (e.g. RainViewer) don't block tile requests.
          "no-referrer-when-downgrade" passes the full URL on same-protocol requests
          and omits it when downgrading (https→http). Works from both file:// and http/https. -->
@@ -282,7 +283,9 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- integrity: the page runs inside Home Assistant (ingress), so a changed CDN file must not load -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     
     <!-- Classic scripts sharing one global scope, in this order (each may use what the earlier ones declare).
          js/main.js starts the app once everything is loaded. -->

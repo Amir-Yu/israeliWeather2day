@@ -114,14 +114,18 @@ test('without a loadGrid the radar is skipped and the model is still used', asyn
 
 // ── IMS time ────────────────────────────────────────────────────────────
 
-test('parseIMSDateTime: +2 h Oct–Mar, +3 h Apr–Sep, switching on the month boundary', () => {
+test('parseIMSDateTime: Israel time, summer time from the time-zone database', () => {
     const utc = s => Date.parse(s + 'Z') / 1000;
     assert.strictEqual(parseIMSDateTime('2026-01-15 12:00:00'), utc('2026-01-15T10:00:00'));
     assert.strictEqual(parseIMSDateTime('2026-07-15 12:00:00'), utc('2026-07-15T09:00:00'));
-    assert.strictEqual(parseIMSDateTime('2026-03-31 23:00:00'), utc('2026-03-31T21:00:00'));
-    assert.strictEqual(parseIMSDateTime('2026-04-01 00:00:00'), utc('2026-03-31T21:00:00'));
-    assert.strictEqual(parseIMSDateTime('2026-09-30 23:00:00'), utc('2026-09-30T20:00:00'));
-    assert.strictEqual(parseIMSDateTime('2026-10-01 00:00:00'), utc('2026-09-30T22:00:00'));
+    // 2026: summer time from Fri 27 Mar 02:00 to Sun 25 Oct 02:00 (a month rule got these wrong)
+    assert.strictEqual(parseIMSDateTime('2026-03-27 01:55:00'), utc('2026-03-26T23:55:00'));
+    assert.strictEqual(parseIMSDateTime('2026-03-27 03:00:00'), utc('2026-03-27T00:00:00'));
+    assert.strictEqual(parseIMSDateTime('2026-03-31 23:00:00'), utc('2026-03-31T20:00:00'));
+    assert.strictEqual(parseIMSDateTime('2026-10-20 12:00:00'), utc('2026-10-20T09:00:00'));
+    assert.strictEqual(parseIMSDateTime('2026-10-25 00:30:00'), utc('2026-10-24T21:30:00'));
+    assert.strictEqual(parseIMSDateTime('2026-10-25 03:00:00'), utc('2026-10-25T01:00:00'));
+    assert.strictEqual(parseIMSDateTime('2026-11-01 00:00:00'), utc('2026-10-31T22:00:00'));
 });
 
 // ── Pixels → grid ───────────────────────────────────────────────────────
