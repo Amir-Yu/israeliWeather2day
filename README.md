@@ -35,6 +35,8 @@ A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a r
 Or add it by hand: Settings, Add-ons, Add-on Store, three-dot menu, Repositories, then add
 `https://github.com/Amir-Yu/israeliWeather2day`. Install **Israeli Weather Radar**, start it and turn on "Show in sidebar".
 
+No Home Assistant? The radar map also runs as a plain Docker container: see [docs/standalone-docker.md](docs/standalone-docker.md). (The rain entities need Home Assistant.)
+
 ## Options
 
 | Option | Default | What it does |
