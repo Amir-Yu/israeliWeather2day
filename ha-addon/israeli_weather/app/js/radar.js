@@ -106,6 +106,11 @@ async function fetchIMSData() {
 // 1×1 transparent PNG — used as errorTileUrl so missing/empty tiles are silent
 // Add RainViewer layers
 function addRainViewerLayers(data) {
+    // The tile host comes from a third-party API: only ever use an https URL
+    if (typeof data.host !== 'string' || !/^https:\/\/[\w.-]+$/.test(data.host)) {
+        console.warn('RainViewer: unexpected tile host, skipped');
+        return;
+    }
     rainviewerLayers.forEach(layer => map.removeLayer(layer));
     rainviewerLayers = [];
 

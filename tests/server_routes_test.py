@@ -53,6 +53,29 @@ class PageRoutesTest(unittest.TestCase):
         self.assertEqual(self.get("/")[0], 200)
         self.assertEqual(self.get("/?embed=1")[0], 200)
 
+    def test_security_headers_and_no_open_cors(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1])
+        c.request("GET", "/index.html")
+        r = c.getresponse()
+        r.read()
+        c.close()
+        self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
+        self.assertIn("default-src 'self'", r.getheader("Content-Security-Policy"))
+        self.assertIsNone(r.getheader("Access-Control-Allow-Origin"))
+
+    def test_idle_connection_is_dropped(self):
+        import socket
+
+        old, server.Handler.timeout = server.Handler.timeout, 0.5
+        try:
+            s = socket.create_connection(("127.0.0.1", self.httpd.server_address[1]))
+            s.settimeout(5)
+            s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n")  # never finishes the request
+            self.assertEqual(s.recv(10), b"")  # server closed it instead of waiting forever
+            s.close()
+        finally:
+            server.Handler.timeout = old
+
     def test_old_name_redirects_keeping_the_query(self):
         old = "/" + server.OLD_FILE
         self.assertEqual(self.get(old)[:2], (301, "index.html"))

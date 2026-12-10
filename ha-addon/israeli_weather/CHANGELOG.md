@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.6
+
+- Security hardening. The web server drops idle connections after 10 seconds and serves at most 64 connections at once, so a flood of half-open connections can no longer exhaust it.
+- Pages are sent with a Content-Security-Policy and `X-Content-Type-Options: nosniff`. The IMS proxy no longer allows other websites to read it (no more `Access-Control-Allow-Origin: *`).
+- The RainViewer tile host is only used when it is a plain https address.
+- Rain sensors: every call to IMS, Open-Meteo and the Supervisor times out after 20 seconds, so one hung request can no longer stall the updates.
+
 ## 1.6.5
 
 - New **Auto** base map: Street tiles by day, Dark tiles from sunset to sunrise, switching by itself on a page left open. Pick it in the Map buttons, with `map=auto` in the URL or with the Base map option.

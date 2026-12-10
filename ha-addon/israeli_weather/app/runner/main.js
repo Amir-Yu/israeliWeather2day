@@ -56,6 +56,11 @@ function nextFireMs(nowMs) {
     return d.getTime();
 }
 
+// A hung upstream must not stall a round forever (`running` would never clear): every call gets a deadline.
+function withTimeout(base, ms = 20000) {
+    return (url, init = {}) => base(url, init.signal ? init : { ...init, signal: AbortSignal.timeout(ms) });
+}
+
 function browserFetch(base) {
     return (url, init = {}) => {
         if (String(url).startsWith(IMS_BASE)) {
@@ -121,13 +126,14 @@ async function main() {
         console.error('SUPERVISOR_TOKEN missing and no HOME_LAT/HOME_LON override; cannot continue');
         process.exit(1);
     }
+    const timedFetch = withTimeout(globalThis.fetch.bind(globalThis));
     const supGet = async p => {
-        const r = await fetch(SUPERVISOR + p, { headers: { Authorization: `Bearer ${token}` } });
+        const r = await timedFetch(SUPERVISOR + p, { headers: { Authorization: `Bearer ${token}` } });
         if (!r.ok) throw new Error(`supervisor ${p} status ${r.status}`);
         return r.json();
     };
 
-    const fetchFn = browserFetch(globalThis.fetch.bind(globalThis));
+    const fetchFn = browserFetch(timedFetch);
     const lang = options.language === 'he' ? 'he' : 'en';
     const opts = {
         soon_lead_min: options.soon_lead_min ?? 15,
@@ -163,7 +169,7 @@ async function main() {
             } catch (e) { console.warn(`MQTT service unavailable (${e.message}); using REST`); }
         }
         console.log(`publishing via ${mode}`);
-        publisher = createPublisher({ mode, mqtt, rest: { base: SUPERVISOR, token, fetchFn: globalThis.fetch }, lang, version });
+        publisher = createPublisher({ mode, mqtt, rest: { base: SUPERVISOR, token, fetchFn: timedFetch }, lang, version });
     }
 
     const NC = loadNowcast({ imsBase: IMS_BASE, fetchFn });

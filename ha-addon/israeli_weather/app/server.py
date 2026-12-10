@@ -302,7 +302,45 @@ def start_radar_archive():
     print(f"Archiving IMS radar frames to {ARCHIVE_DIR} (kept {ARCHIVE_DAYS} days)")
 
 
+# The page loads only its own files plus Leaflet (unpkg, SRI-pinned); tiles/images come from any https host
+# (RainViewer's tile host is given by its API). No framing restriction: HA ingress and dashboards embed it.
+CSP = (
+    "default-src 'self'; script-src 'self' https://unpkg.com; "
+    "style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https:; "
+    "connect-src 'self' https://api.rainviewer.com https://api.open-meteo.com; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
+
+
+class BoundedThreadingServer(socketserver.ThreadingTCPServer):
+    """One thread per connection, but at most MAX_CONNECTIONS at once (accepting waits when full)."""
+
+    MAX_CONNECTIONS = 64
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(self.MAX_CONNECTIONS)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        self._slots.acquire()
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # Idle or half-open connections are dropped after this many seconds (no slowloris).
+    timeout = 10
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=DIR, **kwargs)
 
@@ -315,6 +353,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             "Cache-Control", f"max-age={max_age}" if max_age else "no-cache"
         )
         self._max_age = None  # keep-alive: the same handler serves the next request
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer-when-downgrade")
+        self.send_header("Content-Security-Policy", CSP)
         super().end_headers()
 
     def log_message(self, fmt, *args):
@@ -412,7 +453,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body, content_type = fetch(target, target_path)
             self.send_response(200)
             self.send_header("Content-Type", content_type)
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -435,7 +475,7 @@ def start_https():
         return
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(cert, key)
-    httpsd = socketserver.ThreadingTCPServer(("", HTTPS_PORT), Handler)
+    httpsd = BoundedThreadingServer(("", HTTPS_PORT), Handler)
     # Handshake lazily, in each request's own thread, so a slow client can't
     # block the accept loop.
     httpsd.socket = ctx.wrap_socket(
@@ -456,12 +496,12 @@ def start_https():
 
 
 if __name__ == "__main__":
-    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    BoundedThreadingServer.allow_reuse_address = True
     if DEFAULTS:
         print("Default params from add-on options:", urllib.parse.urlencode(DEFAULTS))
     start_https()
     start_radar_archive()
-    with socketserver.ThreadingTCPServer(("", PORT), Handler) as httpd:
+    with BoundedThreadingServer(("", PORT), Handler) as httpd:
         url = f"http://localhost:{PORT}/{FILE}"
         print(f"Serving at {url}  (Ctrl+C to stop)")
         if not HEADLESS:
