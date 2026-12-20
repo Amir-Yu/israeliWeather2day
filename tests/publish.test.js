@@ -16,13 +16,20 @@ const STATES = {
     summary: 'Rain in 10 min', attributes: { detail: 'x', slots: [] }
 };
 const KEYS = ['raining', 'rain_soon', 'starts_in', 'stops_in', 'intensity', 'confidence', 'summary'];
+const WITH_IMS = {
+    ...STATES, warning_level: 'orange', warning_summary: 'Orange Warning: High Sea', rain_next_6h: 1.4, rain_chance_6h: 60,
+    entityAttributes: {
+        warning_summary: { count: 1, warnings: [{ type: 'High Sea' }], source: 'Israel Meteorological Service' },
+        rain_next_6h: { hourly: [{ time: 't', mm: 0.4, chance: 60 }], source: 'Israel Meteorological Service' }
+    }
+};
 
 test('mqtt: discovery, status on connect', () => {
     const c = fakeClient();
     createPublisher({ mode: 'mqtt', mqtt: c, lang: 'en', version: '1.2.3' });
     c.emit('connect');
     const disc = c.pubs.filter(p => p.topic.startsWith('homeassistant/'));
-    assert.strictEqual(disc.length, 7);
+    assert.strictEqual(disc.length, 11);
     assert.ok(disc.every(p => p.retain));
     const cfg = JSON.parse(c.pubs.find(p => p.topic === 'homeassistant/sensor/rain_radar/starts_in/config').payload);
     assert.strictEqual(cfg.unique_id, 'rain_radar_starts_in');
@@ -66,11 +73,11 @@ test('mqtt: publish(null) is a no-op; reconnect re-publishes discovery and last 
     const p = createPublisher({ mode: 'mqtt', mqtt: c, lang: 'en', version: '1' });
     c.emit('connect');
     await p.publish(null);
-    assert.strictEqual(c.pubs.length, 8);
+    assert.strictEqual(c.pubs.length, 12);
     await p.publish(STATES);
     c.pubs.length = 0;
     c.emit('connect');
-    assert.strictEqual(c.pubs.filter(x => x.topic.startsWith('homeassistant/')).length, 7);
+    assert.strictEqual(c.pubs.filter(x => x.topic.startsWith('homeassistant/')).length, 11);
     assert.ok(c.pubs.some(x => x.topic === AVAILABILITY_TOPIC && x.payload === 'online'));
     assert.ok(c.pubs.some(x => x.topic === 'rain_radar/stops_in/state' && x.payload === '12'));
 });
@@ -84,12 +91,12 @@ test('mqtt: close publishes offline then ends', async () => {
     assert.ok(c.ended);
 });
 
-test('rest: 7 POSTs with right urls, unknown for null, on/off', async () => {
+test('rest: 11 POSTs with right urls, unknown for null, on/off', async () => {
     const calls = [];
     const fetchFn = async (url, opts) => { calls.push({ url, opts }); return { ok: true, status: 200 }; };
     const p = createPublisher({ mode: 'rest', rest: { base: 'http://sup', token: 'TOK', fetchFn }, lang: 'en', version: '1' });
     await p.publish(STATES);
-    assert.strictEqual(calls.length, 7);
+    assert.strictEqual(calls.length, 11);
     const by = id => calls.find(c => c.url === `http://sup/core/api/states/${id}`);
     assert.strictEqual(by('sensor.rain_radar_starts_in') && JSON.parse(by('sensor.rain_radar_starts_in').opts.body).state, 'unknown');
     assert.strictEqual(JSON.parse(by('binary_sensor.rain_radar_raining').opts.body).state, 'off');
@@ -117,7 +124,7 @@ test('rest: default base; failures logged without token, others continue', async
         const p = createPublisher({ mode: 'rest', rest: { token: 'SECRET', fetchFn }, lang: 'en', version: '1' });
         await p.publish(STATES);
     } finally { console.error = orig; }
-    assert.strictEqual(calls.length, 7);
+    assert.strictEqual(calls.length, 11);
     assert.ok(calls[0].startsWith('http://supervisor/core/api/states/'));
     assert.strictEqual(logs.length, 1);
     assert.match(logs[0], /401/);
@@ -129,7 +136,7 @@ test('mqtt: every discovery config has expire_after 1200', () => {
     createPublisher({ mode: 'mqtt', mqtt: c, lang: 'en', version: '1' });
     c.emit('connect');
     const disc = c.pubs.filter(p => p.topic.startsWith('homeassistant/'));
-    assert.strictEqual(disc.length, 7);
+    assert.strictEqual(disc.length, 11);
     for (const p of disc) assert.strictEqual(JSON.parse(p.payload).expire_after, 1200);
 });
 
@@ -138,6 +145,50 @@ test('rest: markUnknown posts unknown for every entity', async () => {
     const fetchFn = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { ok: true }; };
     const p = createPublisher({ mode: 'rest', rest: { base: 'http://sup', token: 't', fetchFn }, lang: 'en', version: '1' });
     await p.markUnknown();
-    assert.strictEqual(calls.length, 7);
+    assert.strictEqual(calls.length, 11);
     assert.ok(calls.every(c => c.body.state === 'unknown'));
+});
+
+test('mqtt: warning and outlook entities get their own attribute topics', async () => {
+    const c = fakeClient();
+    const p = createPublisher({ mode: 'mqtt', mqtt: c, lang: 'en', version: '1' });
+    c.emit('connect');
+    const cfg = k => JSON.parse(c.pubs.find(x => x.topic === `homeassistant/sensor/rain_radar/${k}/config`).payload);
+    assert.strictEqual(cfg('warning_summary').json_attributes_topic, 'rain_radar/warning_summary/attributes');
+    assert.strictEqual(cfg('rain_next_6h').json_attributes_topic, 'rain_radar/rain_next_6h/attributes');
+    assert.strictEqual(cfg('rain_next_6h').device_class, 'precipitation');
+    assert.strictEqual(cfg('rain_next_6h').unit_of_measurement, 'mm');
+    assert.deepStrictEqual(cfg('warning_level').options, ['none', 'yellow', 'orange', 'red']);
+    assert.strictEqual(cfg('warning_level').json_attributes_topic, undefined);
+    c.pubs.length = 0;
+    await p.publish(WITH_IMS);
+    const state = k => c.pubs.find(x => x.topic === `rain_radar/${k}/state`).payload;
+    assert.strictEqual(state('warning_level'), 'orange');
+    assert.strictEqual(state('rain_next_6h'), '1.4');
+    assert.strictEqual(state('rain_chance_6h'), '60');
+    const a = JSON.parse(c.pubs.find(x => x.topic === 'rain_radar/warning_summary/attributes').payload);
+    assert.strictEqual(a.count, 1);
+    assert.strictEqual(JSON.parse(c.pubs.find(x => x.topic === 'rain_radar/rain_next_6h/attributes').payload).hourly.length, 1);
+});
+
+test('mqtt: no warnings data publishes None, with empty attributes', async () => {
+    const c = fakeClient();
+    const p = createPublisher({ mode: 'mqtt', mqtt: c, lang: 'en', version: '1' });
+    c.emit('connect'); c.pubs.length = 0;
+    await p.publish({ ...STATES, entityAttributes: { warning_summary: null, rain_next_6h: null } });
+    assert.strictEqual(c.pubs.find(x => x.topic === 'rain_radar/warning_level/state').payload, 'None');
+    assert.strictEqual(c.pubs.find(x => x.topic === 'rain_radar/warning_summary/attributes').payload, '{}');
+});
+
+test('rest: warning and outlook attributes are posted with their entity', async () => {
+    const calls = [];
+    const fetchFn = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 200 }; };
+    const p = createPublisher({ mode: 'rest', rest: { base: 'http://sup', token: 't', fetchFn }, lang: 'en', version: '1' });
+    await p.publish(WITH_IMS);
+    const by = id => calls.find(c => c.url.endsWith('/' + id)).body;
+    assert.strictEqual(by('sensor.rain_radar_warning_level').state, 'orange');
+    assert.strictEqual(by('sensor.rain_radar_warning_summary').attributes.count, 1);
+    assert.strictEqual(by('sensor.rain_radar_rain_next_6h').attributes.hourly.length, 1);
+    assert.strictEqual(by('sensor.rain_radar_rain_next_6h').attributes.device_class, 'precipitation');
+    assert.strictEqual(by('sensor.rain_radar_summary').attributes.detail, 'x');
 });

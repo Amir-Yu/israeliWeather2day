@@ -5,7 +5,9 @@ const { entityDefs } = require('./entities');
 const AVAILABILITY_TOPIC = 'rain_radar/status';
 const ONLINE = 'online';
 const OFFLINE = 'offline';
-const SUMMARY_ATTR_TOPIC = 'rain_radar/summary/attributes';
+const attrTopic = d => `rain_radar/${d.key}/attributes`;
+// Attributes of an entity: the summary keeps the legacy `attributes`, the others come from `entityAttributes`.
+const attrsOf = (d, states) => (d.key === 'summary' ? states.attributes : states.entityAttributes && states.entityAttributes[d.key]) || null;
 
 const entityId = d => `${d.component}.rain_radar_${d.key}`;
 const stateTopic = d => `rain_radar/${d.key}/state`;
@@ -35,7 +37,7 @@ function discoveryConfig(d, version) {
     if (d.options !== undefined) cfg.options = d.options;
     if (d.icon !== undefined) cfg.icon = d.icon;
     if (d.component === 'binary_sensor') { cfg.payload_on = 'ON'; cfg.payload_off = 'OFF'; }
-    if (d.key === 'summary') cfg.json_attributes_topic = SUMMARY_ATTR_TOPIC;
+    if (d.attrs) cfg.json_attributes_topic = attrTopic(d);
     return cfg;
 }
 
@@ -58,7 +60,7 @@ function restAttributes(d, states) {
     if (d.icon !== undefined) a.icon = d.icon;
     if (d.state_class !== undefined) a.state_class = d.state_class;
     if (d.options !== undefined) a.options = d.options;
-    if (d.key === 'summary') Object.assign(a, states.attributes || {});
+    if (d.attrs) Object.assign(a, attrsOf(d, states) || {});
     return a;
 }
 
@@ -69,7 +71,7 @@ function createPublisher({ mode, mqtt, rest, lang, version }) {
         let last = null;
         const pubStates = states => {
             for (const d of defs) mqtt.publish(stateTopic(d), mqttState(d, states[d.key]), { retain: true });
-            mqtt.publish(SUMMARY_ATTR_TOPIC, JSON.stringify(states.attributes || {}), { retain: true });
+            for (const d of defs) if (d.attrs) mqtt.publish(attrTopic(d), JSON.stringify(attrsOf(d, states) || {}), { retain: true });
         };
         mqtt.on('connect', () => {
             for (const d of defs) {

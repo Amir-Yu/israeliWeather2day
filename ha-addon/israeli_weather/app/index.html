@@ -231,6 +231,7 @@
                     <button type="button" class="fc-icon-btn fc-close" id="fcClose" title="Close" aria-label="Close forecast">✕</button>
                 </div>
             </div>
+            <div class="fc-warn" id="fcWarn" role="status" hidden></div>
             <div class="fc-now">
                 <span class="fc-now-icon" id="fcNowIcon" aria-hidden="true"></span>
                 <span class="fc-temp" id="fcTemp">--°</span>
@@ -290,6 +291,7 @@
     <!-- Classic scripts sharing one global scope, in this order (each may use what the earlier ones declare).
          js/main.js starts the app once everything is loaded. -->
     <script src="js/nowcast.js"></script>
+    <script src="js/warnings.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/map.js"></script>
     <script src="js/radar.js"></script>

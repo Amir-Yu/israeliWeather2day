@@ -1,0 +1,151 @@
+blueprint:
+  name: Weather warning heads-up
+  description: >-
+    Sends a phone notification when the Israel Meteorological Service issues a
+    new weather warning for your area (or raises one), based on the Rain Radar
+    add-on's warning sensor. Choose the lowest level you care about. A warning
+    is announced once; you can limit notifications to an hour range and/or mute
+    them with a silent-mode switch.
+  domain: automation
+  author: Amir-Yu
+  source_url: https://github.com/Amir-Yu/israeliWeather2day/blob/main/blueprints/automation/weather_warning.yaml
+  homeassistant:
+    min_version: "2024.8.0"
+  input:
+    summary_entity:
+      name: Warning summary sensor
+      description: >-
+        Its attribute "warnings" lists the warnings in force. A notification is
+        sent for each warning that was not in the list before.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+      default: sensor.rain_radar_warning_summary
+    min_level:
+      name: Lowest level to notify
+      description: >-
+        Warnings below this level are ignored. IMS colours: yellow (be aware),
+        orange (be prepared), red (take action).
+      selector:
+        select:
+          options:
+            - label: Yellow and above
+              value: yellow
+            - label: Orange and above
+              value: orange
+            - label: Red only
+              value: red
+      default: orange
+    notify_services:
+      name: Notify services
+      description: >-
+        Notify actions to call, for example notify.mobile_app_pixel_8.
+        Add one entry per phone.
+      selector:
+        text:
+          multiple: true
+      default:
+        - notify.notify
+    limit_hours:
+      name: Only notify within an hour range
+      description: >-
+        When on, notifications are only sent between "From" and "Until" below.
+        Notices that would arrive outside the range are dropped, not delayed.
+      selector:
+        boolean:
+      default: false
+    active_from:
+      name: From
+      description: Start of the hour range. Only used when the range is on.
+      selector:
+        time:
+      default: "07:00:00"
+    active_until:
+      name: Until
+      description: >-
+        End of the hour range. May be earlier than "From" for a range that
+        crosses midnight (for example 18:00 to 06:00).
+      selector:
+        time:
+      default: "22:00:00"
+    silent_switch:
+      name: Silent mode switch (optional)
+      description: >-
+        An input_boolean. While it is on, no notifications are sent. Leave empty
+        to never mute.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+      default: ""
+
+mode: single
+max_exceeded: silent
+
+variables:
+  min_level: !input min_level
+  limit_hours: !input limit_hours
+  silent_switch: !input silent_switch
+  levels: ["yellow", "orange", "red"]
+  allowed: "{{ levels[levels.index(min_level):] }}"
+  # Warnings in the new state that were not in the old one and are at or above the chosen level.
+  # A warning is identified by type, severity and start time, so a change in how many warnings
+  # there are (one ends, a headline shortens) is not announced; a new or raised one is.
+  fresh: >-
+    {%- set ns = namespace(old=[], new=[]) -%}
+    {%- for w in (trigger.from_state.attributes.warnings if trigger.from_state is not none else none) | default([], true) -%}
+      {%- set ns.old = ns.old + [w.type ~ '|' ~ w.severity ~ '|' ~ w.from] -%}
+    {%- endfor -%}
+    {%- for w in trigger.to_state.attributes.warnings | default([], true) -%}
+      {%- if w.level in allowed and (w.type ~ '|' ~ w.severity ~ '|' ~ w.from) not in ns.old -%}
+        {%- set ns.new = ns.new + [w] -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {{ ns.new }}
+  title: >-
+    {% if fresh | count == 1 %}{{ fresh[0].severity }}: {{ fresh[0].type }}{% else %}{{ fresh | count }} new weather warnings{% endif %}
+  msg: >-
+    {% for w in fresh %}{{ w.severity }}: {{ w.type }} (until {{ as_timestamp(w.to) | timestamp_custom('%a %H:%M') }}){% if w.text %}
+    {{ w.text | truncate(240) }}{% endif %}{% if not loop.last %}
+
+    {% endif %}{% endfor %}
+
+trigger:
+  # Fires on any state or attribute change; the first condition keeps only the ones that add a warning.
+  # The restart/reconnect transitions from unavailable or unknown are ignored, so a warning that is
+  # already in force is not announced again.
+  - platform: state
+    entity_id: !input summary_entity
+    not_from:
+      - unavailable
+      - unknown
+
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state is not none and trigger.to_state.state not in ['unavailable', 'unknown'] }}"
+  - condition: template
+    value_template: "{{ fresh | count > 0 }}"
+  # Silent mode: mute everything while the optional switch is on.
+  - condition: template
+    value_template: >-
+      {{ not silent_switch or not is_state(silent_switch, 'on') }}
+  # Hour range: passes when the range is off, or now is inside it
+  # (the time condition handles ranges that cross midnight).
+  - condition: or
+    conditions:
+      - condition: template
+        value_template: "{{ not (limit_hours | bool(false)) }}"
+      - condition: time
+        after: !input active_from
+        before: !input active_until
+
+action:
+  - repeat:
+      for_each: !input notify_services
+      sequence:
+        - action: "{{ repeat.item }}"
+          continue_on_error: true
+          data:
+            title: "{{ title }}"
+            message: "{{ msg }}"

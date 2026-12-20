@@ -1046,6 +1046,20 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
 .fc-h-icon { font-size: 18px; line-height: 1.1; }
 .fc-h-temp { font-size: 12px; font-weight: bold; color: white; }
 
+.fc-h-rain { font-size: 10px; color: #7fc4ff; }
+.fc-h-rain-low { color: #7f8c8d; }
+
+/* Official IMS weather warnings for the town (IMS colours; text colour chosen for contrast) */
+.fc-warn { margin: 8px 0 6px; border-radius: 10px; padding: 5px 9px; font-size: 12px; color: #1b1b1b; }
+.fc-warn[hidden] { display: none; }
+.fc-warn-yellow { background: #ffd700; }
+.fc-warn-orange { background: #ff8c00; }
+.fc-warn-red { background: #d00000; color: #fff; }
+.fc-warn-item + .fc-warn-item { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(0,0,0,0.25); }
+.fc-warn-item > summary { cursor: pointer; font-weight: bold; }
+.fc-warn-until { margin-left: 8px; font-size: 11px; font-weight: normal; opacity: 0.85; }
+.fc-warn-text { display: block; margin-top: 3px; max-height: 110px; overflow: auto; white-space: pre-line; font-weight: normal; }
+
 /* National outlook (IMS text): secondary, at the bottom */
 .fc-outlook { margin-top: 10px; }
 .fc-outlook:has(.fc-desc:empty) { display: none; }
@@ -1223,7 +1237,7 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
     /* tiles: header + temp & stats in one row, rain, hours */
     .fc-outlook, .fc-foot { display: none; }
     .fc-card { padding: 6px 10px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; }
-    .fc-head, .fc-rain, .fc-hours { grid-column: 1 / -1; }
+    .fc-head, .fc-warn, .fc-rain, .fc-hours { grid-column: 1 / -1; }
     .fc-now { padding: 0; gap: 4px; }
     .fc-temp { font-size: 28px; }
     .fc-now-icon { font-size: 22px; }

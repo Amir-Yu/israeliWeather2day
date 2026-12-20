@@ -166,10 +166,57 @@ function renderForecast(data) {
         item.className = 'fc-hour';
         const icon = textSpan('fc-h-icon', weatherCodeIcon(h.data.weather_code, h.hour));
         icon.setAttribute('aria-hidden', 'true');
-        item.append(textSpan('fc-h-hour', hourStr), icon, textSpan('fc-h-temp', `${h.data.temperature}°`));
-        item.setAttribute('aria-label', `${hourStr}: ${h.data.temperature} degrees`);
+        const chance = parseInt(h.data.rain_chance) || 0;
+        const rainMm = parseFloat(h.data.rain) || 0;
+        const rain = textSpan('fc-h-rain' + (chance < 10 ? ' fc-h-rain-low' : ''), `${chance}%`);
+        rain.title = `Chance of rain ${chance}%` + (rainMm > 0 ? `, ${rainMm} mm` : '');
+        item.append(textSpan('fc-h-hour', hourStr), icon, textSpan('fc-h-temp', `${h.data.temperature}°`), rain);
+        item.setAttribute('aria-label', `${hourStr}: ${h.data.temperature} degrees, ${chance}% chance of rain`);
         strip.appendChild(item);
     });
+}
+
+// ── Official IMS weather warnings for the chosen town ────────────
+const IMS_ALERTS_API = 'proxy-ims/en/ims_alerts';
+const WARNINGS_STALE_MS = 3 * 60 * 60 * 1000;   // IMS unreachable: keep showing the last answer this long
+let lastAlerts = null;                            // { json, at }
+
+async function fetchAlerts(fetchOpts) {
+    try {
+        const resp = await fetch(IMS_ALERTS_API, fetchOpts);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        if (!json || !json.data || !Array.isArray(json.data.alerts)) throw new Error('unexpected response');
+        lastAlerts = { json, at: Date.now() };
+    } catch (e) {
+        console.warn('IMS warnings unavailable:', e);
+    }
+    return lastAlerts && Date.now() - lastAlerts.at < WARNINGS_STALE_MS ? lastAlerts.json : null;
+}
+
+function warningUntil(iso) {
+    return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+// IMS wording goes in as text (never HTML): the page runs inside Home Assistant's origin
+function renderWarnings(json) {
+    const el = document.getElementById('fcWarn');
+    const city = forecastLocations.find(l => l.id === forecastCityId);
+    const w = json && city && (city.rid || city.seaRid)
+        ? imsWarnings.activeWarnings(json, { rid: city.rid, seaRid: city.seaRid }, Date.now(), 'en', s => parseIMSDateTime(s) * 1000)
+        : null;
+    if (!w || w.count === 0) { el.hidden = true; el.replaceChildren(); el.className = 'fc-warn'; return; }
+    el.className = 'fc-warn fc-warn-' + w.level;
+    el.replaceChildren(...w.warnings.map(x => {
+        const d = document.createElement('details');
+        d.className = 'fc-warn-item';
+        const s = document.createElement('summary');
+        s.append(textSpan('fc-warn-head', `${x.severity}: ${x.type}`), textSpan('fc-warn-until', `until ${warningUntil(x.to)}`));
+        const body = textSpan('fc-warn-text', x.text || x.title);
+        d.append(s, body);
+        return d;
+    }));
+    el.hidden = false;
 }
 
 // ── Short-term rain / radar nowcast ─────────────────────────────
@@ -251,13 +298,15 @@ async function loadForecast({ fresh = false } = {}) {
     const city = forecastLocations.find(l => l.id === forecastCityId);
     const loc = forecastCityChoice === 'auto' && devicePosition
         ? { lat: devicePosition.lat, lon: devicePosition.lng } : city;
-    const [data, rain] = await Promise.all([
+    const [data, rain, alerts] = await Promise.all([
         fetchForecast(forecastCityId, fetchOpts),
         loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null),
+        fetchAlerts(fetchOpts),
     ]);
     if (req !== forecastRequest) return;   // a newer city was requested meanwhile
     if (data || rain) forecastLoadedAt = Date.now();
     renderForecast(data);
+    renderWarnings(alerts);
     renderRainNowcast(rain);
 }
 
@@ -391,13 +440,16 @@ async function loadForecastLocations() {
     try {
         const json = await (await fetch(IMS_LOCATIONS_API)).json();
         const list = Object.values(json.data || {})
-            .map(l => ({ id: parseInt(l.lid), name: String(l.name).trim(), lat: parseFloat(l.lat), lon: parseFloat(l.lon), park: l.is_park === '1' }))
+            .map(l => ({ id: parseInt(l.lid), name: String(l.name).trim(), lat: parseFloat(l.lat), lon: parseFloat(l.lon), park: l.is_park === '1',
+                         rid: imsRegionId(l.rid), seaRid: imsRegionId(l.sea_rid) }))
             .filter(l => l.id && l.name && isFinite(l.lat) && isFinite(l.lon));
         if (list.length) forecastLocations = list;
     } catch (e) {
         console.warn('IMS locations list unavailable, using built-in cities', e);
     }
 }
+
+function imsRegionId(v) { return v === null || v === undefined || v === '' || v === 'None' ? null : String(v); }
 
 function populateCitySelect() {
     const sel = document.getElementById('fcCitySelect');
