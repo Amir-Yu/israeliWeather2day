@@ -122,7 +122,7 @@ Small tiles have a choice of timeline layouts (`timeline_layout`) and frame-time
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FAmir-Yu%2FisraeliWeather2day%2Fmain%2Fblueprints%2Fautomation%2Frain_heads_up.yaml)
 
-"Rain heads-up" sends a notification when `rain_soon` turns on, and optionally when the rain stops. At most one "rain soon" notice every 30 minutes. Inputs: rain soon sensor, raining sensor, summary sensor, notify services (a list of notify action names such as `notify.mobile_app_<phone>`, one per phone) "also notify when rain stops", an optional hour range (it may cross midnight; notices outside it are dropped, not delayed) and an optional silent-mode `input_boolean` that mutes all notifications while it is on.
+"Rain heads-up" sends a notification when `rain_soon` turns on (at most one every 30 minutes), and optionally when the rain stops. It can be limited to an hour range and muted with a silent-mode switch. See the [blueprint guide](docs/blueprint.md) for all inputs and details.
 
 ## Known limits
 
