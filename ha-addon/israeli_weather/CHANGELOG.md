@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - Fix: the forecast card could stay on its empty placeholders (`--°`) when one of its requests hung (Open-Meteo, IMS). Every request now has a timeout, each part of the card is drawn as soon as it arrives, and a failed forecast says so in the footer.
 - The rain text and the rain heads-up notification use a plain hyphen instead of a long dash ("Dry - no rain in the next 12 h").
