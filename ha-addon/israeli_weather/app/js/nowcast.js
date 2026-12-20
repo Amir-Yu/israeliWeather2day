@@ -54,7 +54,13 @@
         }
         const tunable = (name, value) => (Object.prototype.hasOwnProperty.call(overrides, name) ? overrides[name] : value);
         // root.fetch(...) as a method call: an unbound window.fetch throws "Illegal invocation" in browsers
-        const doFetch = (...a) => (fetchImpl ? fetchImpl(...a) : root.fetch(...a));
+        // In the browser every request gets a timeout: one hung request (Open-Meteo, IMS) must not leave the
+        // forecast card on its placeholders. An injected fetch (the Node runner) brings its own timeout.
+        const FETCH_TIMEOUT_MS = 20000;
+        // (An old browser without AbortSignal.timeout just goes without one.)
+        const deadline = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined);
+        const doFetch = fetchImpl ? (...a) => fetchImpl(...a)
+            : (url, init = {}) => { const signal = init.signal || deadline(); return root.fetch(url, signal ? { ...init, signal } : init); };
         if (typeof loadGrid !== 'function') loadGrid = () => Promise.reject(new Error('createNowcast: no loadGrid given'));
         const IMS_RADAR_API = imsBase + '/en/radar_satellite/1';
 

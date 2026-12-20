@@ -72,9 +72,15 @@ function windDirArrow(id) {
     return dirs[(parseInt(id) - 1) % 16] || '→';
 }
 
+// Every request of the card has a deadline: one that hangs must not keep the whole card blank
+const FORECAST_FETCH_TIMEOUT_MS = 15000;
+const withDeadline = opts => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+    ? { ...opts, signal: AbortSignal.timeout(FORECAST_FETCH_TIMEOUT_MS) } : opts);
+
 async function fetchForecast(cityId, fetchOpts) {
     try {
-        const resp = await fetch(IMS_FORECAST_API + cityId, fetchOpts);
+        const resp = await fetch(IMS_FORECAST_API + cityId, withDeadline(fetchOpts));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const json = await resp.json();
         return json.data;
     } catch (e) {
@@ -99,7 +105,11 @@ function setValueWithUnit(id, value, unit, after = '') {
 }
 
 function renderForecast(data) {
-    if (!data) return;
+    if (!data) {
+        // Say so instead of leaving the empty placeholders as if nothing were wrong
+        document.getElementById('fcUpdated').textContent = 'Forecast unavailable - tap refresh';
+        return;
+    }
 
     // Find today + nearest hourly data
     const now = new Date();
@@ -183,7 +193,7 @@ let lastAlerts = null;                            // { json, at }
 
 async function fetchAlerts(fetchOpts) {
     try {
-        const resp = await fetch(IMS_ALERTS_API, fetchOpts);
+        const resp = await fetch(IMS_ALERTS_API, withDeadline(fetchOpts));
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const json = await resp.json();
         if (!json || !json.data || !Array.isArray(json.data.alerts)) throw new Error('unexpected response');
@@ -227,14 +237,16 @@ function ncLoadGrid(url) {
     if (ncImageCache.has(url)) return ncImageCache.get(url);
     const p = new Promise((resolve, reject) => {
         const img = new Image();
+        const timer = setTimeout(() => { img.onload = img.onerror = null; img.src = ''; reject(new Error('radar image timed out: ' + url)); }, 20000);
         img.onload = () => {
+            clearTimeout(timer);
             const c = document.createElement('canvas');
             c.width = c.height = NC_SIZE;
             const ctx = c.getContext('2d', { willReadFrequently: true });
             ctx.drawImage(img, 0, 0, NC_SIZE, NC_SIZE);
             resolve(ncGridFromRGBA(ctx.getImageData(0, 0, NC_SIZE, NC_SIZE).data));
         };
-        img.onerror = () => reject(new Error('radar image failed: ' + url));
+        img.onerror = () => { clearTimeout(timer); reject(new Error('radar image failed: ' + url)); };
         img.src = url;
     });
     p.catch(() => ncImageCache.delete(url));
@@ -298,16 +310,16 @@ async function loadForecast({ fresh = false } = {}) {
     const city = forecastLocations.find(l => l.id === forecastCityId);
     const loc = forecastCityChoice === 'auto' && devicePosition
         ? { lat: devicePosition.lat, lon: devicePosition.lng } : city;
-    const [data, rain, alerts] = await Promise.all([
-        fetchForecast(forecastCityId, fetchOpts),
-        loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null),
-        fetchAlerts(fetchOpts),
+    // Each part is drawn as soon as it arrives: a slow rain or warnings request must not hide the forecast.
+    // `stale()`: a newer city was requested meanwhile, so this answer is dropped.
+    const stale = () => req !== forecastRequest;
+    const part = (promise, draw) => promise.then(v => { if (!stale()) draw(v); })
+        .catch(e => console.error('Forecast card part failed:', e));
+    await Promise.all([
+        part(fetchForecast(forecastCityId, fetchOpts), data => { if (data) forecastLoadedAt = Date.now(); renderForecast(data); }),
+        part(loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null), rain => { if (rain) forecastLoadedAt = Date.now(); renderRainNowcast(rain); }),
+        part(fetchAlerts(fetchOpts), renderWarnings),
     ]);
-    if (req !== forecastRequest) return;   // a newer city was requested meanwhile
-    if (data || rain) forecastLoadedAt = Date.now();
-    renderForecast(data);
-    renderWarnings(alerts);
-    renderRainNowcast(rain);
 }
 
 // Auto-refresh of the open forecast card. Goes by wall-clock age, not timer ticks:
