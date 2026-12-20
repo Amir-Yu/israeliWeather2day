@@ -66,6 +66,7 @@ http://localhost:8002/index.html?cal=1
 | `theme` | `light` \| `dark` \| `auto` | UI theme |
 | `play` | `0` \| `1` | Start paused / playing |
 | `fc` / `sat` | `0` \| `1` | Open the forecast card / satellite viewer (only one at a time; if both are `1`, forecast wins) |
+| `warn` | `0` \| `1` | Show / hide the IMS weather warnings in the forecast card (default `1`). With `0` the warnings are not even requested |
 | `timeline` | `0` | Start with the timeline bar collapsed |
 | `city` | `auto` \| IMS location id | Forecast place: `auto` = nearest (default), or a fixed IMS id (e.g. `1` Jerusalem, `3` Haifa, `31` Eilat) |
 

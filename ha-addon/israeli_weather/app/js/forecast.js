@@ -208,11 +208,14 @@ function warningUntil(iso) {
     return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+// Settings → "Weather warnings (IMS)", or warn=0|1 in the URL. On unless switched off.
+const warningsEnabled = () => store.getItem('showWarnings') !== 'false';
+
 // IMS wording goes in as text (never HTML): the page runs inside Home Assistant's origin
 function renderWarnings(json) {
     const el = document.getElementById('fcWarn');
     const city = forecastLocations.find(l => l.id === forecastCityId);
-    const w = json && city && (city.rid || city.seaRid)
+    const w = warningsEnabled() && json && city && (city.rid || city.seaRid)
         ? imsWarnings.activeWarnings(json, { rid: city.rid, seaRid: city.seaRid }, Date.now(), 'en', s => parseIMSDateTime(s) * 1000)
         : null;
     if (!w || w.count === 0) { el.hidden = true; el.replaceChildren(); el.className = 'fc-warn'; return; }
@@ -318,7 +321,7 @@ async function loadForecast({ fresh = false } = {}) {
     await Promise.all([
         part(fetchForecast(forecastCityId, fetchOpts), data => { if (data) forecastLoadedAt = Date.now(); renderForecast(data); }),
         part(loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null), rain => { if (rain) forecastLoadedAt = Date.now(); renderRainNowcast(rain); }),
-        part(fetchAlerts(fetchOpts), renderWarnings),
+        part(warningsEnabled() ? fetchAlerts(fetchOpts) : Promise.resolve(null), renderWarnings),
     ]);
 }
 
@@ -529,6 +532,8 @@ function initForecastUI() {
     loadForecastLocations().then(() => {
         populateCitySelect();
         if (resolveAutoCity() && forecastVisible) loadForecast();
+        // The warnings need the town's region id, which only this list has: redraw them if they came in first
+        else if (lastAlerts) renderWarnings(lastAlerts.json);
     });
 
     // Without a device location, "nearest" follows the map as you pan
@@ -539,6 +544,14 @@ function initForecastUI() {
     document.getElementById('forecastToggleBtn').addEventListener('click', toggleForecastPanel);
     document.getElementById('fcClose').addEventListener('click', toggleForecastPanel);
     document.getElementById('fcRefresh').addEventListener('click', refreshForecast);
+
+    const warnBox = document.getElementById('showWarnings');
+    warnBox.checked = warningsEnabled();
+    warnBox.addEventListener('change', () => {
+        store.setItem('showWarnings', warnBox.checked);
+        if (warnBox.checked && forecastVisible && !lastAlerts) loadForecast();   // nothing fetched while it was off
+        else renderWarnings(lastAlerts && lastAlerts.json);
+    });
 
     // Restore panel state
     if (forecastVisible) {
