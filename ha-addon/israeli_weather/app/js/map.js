@@ -33,6 +33,9 @@ const darkLayer = L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x
     maxZoom: 19
 });
 
+// Credit for the radar, forecasts and warnings the page shows (IMS's terms ask for the source to be named)
+map.attributionControl.addAttribution('Radar &amp; forecasts: <a href="https://ims.gov.il" target="_blank" rel="noopener">Israel Meteorological Service</a>');
+
 // Is the sun up at this place and time? Low-precision solar position (good to a minute or two),
 // compared against official sunrise/sunset altitude (-0.833°). Works for polar day/night too.
 function isDaylight(lat, lng, date) {

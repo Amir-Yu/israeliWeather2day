@@ -94,7 +94,7 @@ variables:
   title: >-
     {{ 'Rain stopped' if trigger.id == 'stopped' else 'Rain soon' }}
   msg: >-
-    {% if trigger.id == 'stopped' %}Rain stopped — {{ detail }}{% else %}{{ states(summary_entity) }} — {{ detail }}{% endif %}
+    {% if trigger.id == 'stopped' %}Rain stopped - {{ detail }}{% else %}{{ states(summary_entity) }} - {{ detail }}{% endif %}
 
 trigger:
   - platform: state

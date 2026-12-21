@@ -19,13 +19,14 @@ Rain radar map in the sidebar, plus rain entities for Home Assistant.
 
 **How confidence works.** Confidence is the share of the radar echo at the predicted start time (0-100%). Predictions that come only from the forecast model (no radar echo, for example beyond the radar horizon or when radar is down) get a fixed 30%. With the default `soon_confidence` of 50, `rain_soon` therefore fires only from radar. Lower `soon_confidence` to 30 or less to also get model-based heads-ups. `starts_in` is 0 only while it is raining.
 
-**Recorder tip.** `sensor.rain_radar_summary` carries large attributes (about 4 KB every 5 minutes). Exclude it from the recorder to keep the database small:
+**Recorder tip.** `sensor.rain_radar_summary` carries large attributes (about 4 KB every 5 minutes), and `sensor.rain_radar_rain_next_6h` about 2 KB. Exclude them from the recorder to keep the database small:
 
 ```yaml
 recorder:
   exclude:
     entities:
       - sensor.rain_radar_summary
+      - sensor.rain_radar_rain_next_6h
 ```
 
 ## Card

@@ -15,9 +15,10 @@ const forecast = require('./fixtures/ims/forecast_data_1.json');
 const frames = listing.data.types.IMSRadar;
 const png = f => fs.readFileSync(path.join(FIX, 'radar', path.basename(f)));
 
-function mkFetch({ radarListFails = false, imsFails = false } = {}) {
+function mkFetch({ radarListFails = false, imsFails = false, alerts = null } = {}) {
     return async url => {
         url = String(url);
+        if (alerts && url === IMS + '/en/ims_alerts') return { ok: true, json: async () => alerts };
         if (url === IMS + '/en/radar_satellite/1') {
             if (radarListFails) throw new Error('radar down');
             return { ok: true, json: async () => listing };
@@ -164,4 +165,22 @@ test('add-on slug: Supervisor first, hostname fallback', async () => {
     assert.strictEqual(await resolveAddonSlug({ supervisor: async () => ({ data: { slug: 'abc_israeli_weather' } }), hostname: 'x-y' }), 'abc_israeli_weather');
     assert.strictEqual(await resolveAddonSlug({ supervisor: async () => { throw new Error('403'); }, hostname: 'a0d7b954-israeli-weather' }), 'a0d7b954_israeli_weather');
     assert.strictEqual(await resolveAddonSlug({ supervisor: null, hostname: 'nohyphen' }), null);
+});
+
+test('IMS warnings and rain outlook reach the published states', async () => {
+    const alerts = { data: { alerts: [{ warning_type_id: '3', severity_id: '4', valid_from: '2000-01-01 00:00:00', valid_to: '2100-01-01 00:00:00',
+        full_en: 'Orange Warning', full_he: 'x', text: 'Rough sea', regions: ['55'] }],
+        warnings_metadata: { ims_warning_type: { 3: { name: 'High Sea' } }, warning_severity: { 4: { severity_name: 'Orange Warning' } }, parent_regions: {} } } };
+    const { published } = await run({}, { alerts });   // default home is Tel Aviv: sea region 55
+    assert.strictEqual(published[0].warning_level, 'orange');
+    assert.strictEqual(published[0].warning_summary, 'Orange Warning: High Sea');
+    assert.ok(published[0].entityAttributes.rain_next_6h.hourly.length > 0);
+    assert.strictEqual(typeof published[0].rain_next_6h, 'number');
+});
+
+test('IMS warnings unreachable: rain states still publish, warning states are null', async () => {
+    const { r, published } = await run({}, {});
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(published[0].warning_level, null);
+    assert.strictEqual(published[0].warning_summary, null);
 });

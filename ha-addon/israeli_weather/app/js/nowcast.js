@@ -54,7 +54,13 @@
         }
         const tunable = (name, value) => (Object.prototype.hasOwnProperty.call(overrides, name) ? overrides[name] : value);
         // root.fetch(...) as a method call: an unbound window.fetch throws "Illegal invocation" in browsers
-        const doFetch = (...a) => (fetchImpl ? fetchImpl(...a) : root.fetch(...a));
+        // In the browser every request gets a timeout: one hung request (Open-Meteo, IMS) must not leave the
+        // forecast card on its placeholders. An injected fetch (the Node runner) brings its own timeout.
+        const FETCH_TIMEOUT_MS = 20000;
+        // (An old browser without AbortSignal.timeout just goes without one.)
+        const deadline = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined);
+        const doFetch = fetchImpl ? (...a) => fetchImpl(...a)
+            : (url, init = {}) => { const signal = init.signal || deadline(); return root.fetch(url, signal ? { ...init, signal } : init); };
         if (typeof loadGrid !== 'function') loadGrid = () => Promise.reject(new Error('createNowcast: no loadGrid given'));
         const IMS_RADAR_API = imsBase + '/en/radar_satellite/1';
 
@@ -307,13 +313,13 @@
                 tomorrow: 'tomorrow ', now: 'now',
                 dur: (h, m) => h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`,
                 drizzle: 'drizzle', mm: t => `~${t} mm`,
-                dryAll: hours => `☀️ Dry — no rain in the next ${hours} h`, goodWalk: 'Good time for a walk',
+                dryAll: hours => `☀️ Dry - no rain in the next ${hours} h`, goodWalk: 'Good time for a walk',
                 startSoon: t => `🌦️ Rain starting soon (~${t})`, dryUntil: t => `☀️ Dry until ~${t}`,
                 lasting: 'lasting', thenRain: 'then rain',
                 leadAtLeast: (lead, t, mm) => `${lead} until at least ${t} · ${mm}`,
                 leadUntil: (lead, t, mm) => `${lead} until ~${t} · ${mm}`,
                 rainAtLeast: t => `🌧️ Rain until at least ${t}`,
-                noBreak: (mm, hours) => `${mm} expected — no dry break in ${hours} h`,
+                noBreak: (mm, hours) => `${mm} expected - no dry break in ${hours} h`,
                 dryRest: hours => `then dry for the rest of the next ${hours} h`,
                 dryNext: t => `then dry until ~${t}`, stops: t => `🌧️ Rain stops ~${t}`,
                 window: (from, to, dur, open) => `${from} – ${to}${open ? '+' : ''} (${dur}${open ? '+' : ''})`,
@@ -324,13 +330,13 @@
                 tomorrow: 'מחר ', now: 'עכשיו',
                 dur: (h, m) => h ? `${h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`}${m ? ` ו־${m} דק׳` : ''}` : `${m} דק׳`,
                 drizzle: 'טפטוף', mm: t => `כ־${t} מ״מ`,
-                dryAll: hours => `☀️ יבש — אין גשם ב־${hours} השעות הקרובות`, goodWalk: 'זמן טוב לצאת',
+                dryAll: hours => `☀️ יבש - אין גשם ב־${hours} השעות הקרובות`, goodWalk: 'זמן טוב לצאת',
                 startSoon: t => `🌦️ גשם מתחיל בקרוב (${heAbout(t)})`, dryUntil: t => `☀️ יבש עד ${heAbout(t)}`,
                 lasting: 'נמשך', thenRain: 'ואז גשם',
                 leadAtLeast: (lead, t, mm) => `${lead} לפחות עד ${t} · ${mm}`,
                 leadUntil: (lead, t, mm) => `${lead} עד ${heAbout(t)} · ${mm}`,
                 rainAtLeast: t => `🌧️ גשם לפחות עד ${t}`,
-                noBreak: (mm, hours) => `${mm} צפויים — אין הפסקה יבשה ב־${hours} השעות הקרובות`,
+                noBreak: (mm, hours) => `${mm} צפויים - אין הפסקה יבשה ב־${hours} השעות הקרובות`,
                 dryRest: hours => `ואז יבש עד סוף ${hours} השעות הקרובות`,
                 dryNext: t => `ואז יבש עד ${heAbout(t)}`, stops: t => `🌧️ הגשם ייפסק ${heAbout(t)}`,
                 // An open-ended window reads "from X onward (at least N)" rather than a "+" that RTL would flip

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+- Fix: the forecast card could stay on its empty placeholders (`--°`) when one of its requests hung (Open-Meteo, IMS). Every request now has a timeout, each part of the card is drawn as soon as it arrives, and a failed forecast says so in the footer.
+- The rain text and the rain heads-up notification use a plain hyphen instead of a long dash ("Dry - no rain in the next 12 h").
+- New entities from the Israel Meteorological Service: `sensor.rain_radar_warning_level` (none, yellow, orange, red) and `sensor.rain_radar_warning_summary` for the official warnings in force at your nearest IMS town, with IMS's own wording and times in the attributes; `sensor.rain_radar_rain_next_6h` (mm) and `sensor.rain_radar_rain_chance_6h` (%) from the IMS hourly forecast, with 24 hours of detail in the attributes.
+- The forecast panel shows the official IMS warnings for the chosen town as a coloured banner (yellow, orange, red; tap one to read IMS's text), and the rain chance under each hour. The page and the sensors use the same matching code (`js/warnings.js`).
+- New blueprint **Weather warning heads-up** (`blueprints/automation/weather_warning.yaml`): a phone notification when IMS issues or raises a warning at or above a chosen level, with the same hour range and silent-mode options as the rain blueprint.
+- Settings has a new **Weather warnings (IMS)** switch (URL: `warn=0` or `warn=1`) that shows or hides the warning banner in the forecast card. The warning sensors are unaffected.
+- The map's attribution line now credits the Israel Meteorological Service (link to ims.gov.il) for the radar, forecasts and warnings.
+- Warnings are checked every 10 minutes. If IMS can't be reached the last answer is kept for up to 3 hours and flagged `stale`.
+- Exclude `sensor.rain_radar_rain_next_6h` from the recorder together with the summary (see the README).
+
 ## 1.6.6
 
 - Security hardening. The web server drops idle connections after 10 seconds and serves at most 64 connections at once, so a flood of half-open connections can no longer exhaust it.

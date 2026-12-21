@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { loadNowcast } = require('../tools/nowcast-core');
 const { computeStates } = require('./entities');
-const { fetchIms } = require('./ims');
+const { fetchIms, fetchWarnings } = require('./ims');
 const { createPublisher, AVAILABILITY_TOPIC, OFFLINE } = require('./publish');
 
 const IMS_BASE = 'https://ims.gov.il';
@@ -27,8 +27,11 @@ async function runOnce({ NC, fetchFn = globalThis.fetch, home, publisher, opts =
     let ims = null;
     try { ims = await fetchIms(home.lat, home.lon, { fetchFn, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
     catch (e) { ims = null; }
+    let warnings = null;
+    try { warnings = await fetchWarnings(home.lat, home.lon, { fetchFn, imsBase: IMS_BASE, nowMs, lang: opts.lang }); }
+    catch (e) { warnings = null; }
     const states = computeStates(NC, res, ims, nowMs, {
-        soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang, addon: opts.addon
+        soonLeadMin: opts.soon_lead_min, soonConfidence: opts.soon_confidence, lang: opts.lang, addon: opts.addon, warnings
     });
     if (opts.dryRun) process.stdout.write(JSON.stringify(states, null, 2) + '\n');
     else if (publisher) await publisher.publish(states);

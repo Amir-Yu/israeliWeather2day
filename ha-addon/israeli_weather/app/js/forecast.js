@@ -72,9 +72,15 @@ function windDirArrow(id) {
     return dirs[(parseInt(id) - 1) % 16] || '→';
 }
 
+// Every request of the card has a deadline: one that hangs must not keep the whole card blank
+const FORECAST_FETCH_TIMEOUT_MS = 15000;
+const withDeadline = opts => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+    ? { ...opts, signal: AbortSignal.timeout(FORECAST_FETCH_TIMEOUT_MS) } : opts);
+
 async function fetchForecast(cityId, fetchOpts) {
     try {
-        const resp = await fetch(IMS_FORECAST_API + cityId, fetchOpts);
+        const resp = await fetch(IMS_FORECAST_API + cityId, withDeadline(fetchOpts));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const json = await resp.json();
         return json.data;
     } catch (e) {
@@ -99,7 +105,11 @@ function setValueWithUnit(id, value, unit, after = '') {
 }
 
 function renderForecast(data) {
-    if (!data) return;
+    if (!data) {
+        // Say so instead of leaving the empty placeholders as if nothing were wrong
+        document.getElementById('fcUpdated').textContent = 'Forecast unavailable - tap refresh';
+        return;
+    }
 
     // Find today + nearest hourly data
     const now = new Date();
@@ -166,10 +176,60 @@ function renderForecast(data) {
         item.className = 'fc-hour';
         const icon = textSpan('fc-h-icon', weatherCodeIcon(h.data.weather_code, h.hour));
         icon.setAttribute('aria-hidden', 'true');
-        item.append(textSpan('fc-h-hour', hourStr), icon, textSpan('fc-h-temp', `${h.data.temperature}°`));
-        item.setAttribute('aria-label', `${hourStr}: ${h.data.temperature} degrees`);
+        const chance = parseInt(h.data.rain_chance) || 0;
+        const rainMm = parseFloat(h.data.rain) || 0;
+        const rain = textSpan('fc-h-rain' + (chance < 10 ? ' fc-h-rain-low' : ''), `${chance}%`);
+        rain.title = `Chance of rain ${chance}%` + (rainMm > 0 ? `, ${rainMm} mm` : '');
+        item.append(textSpan('fc-h-hour', hourStr), icon, textSpan('fc-h-temp', `${h.data.temperature}°`), rain);
+        item.setAttribute('aria-label', `${hourStr}: ${h.data.temperature} degrees, ${chance}% chance of rain`);
         strip.appendChild(item);
     });
+}
+
+// ── Official IMS weather warnings for the chosen town ────────────
+const IMS_ALERTS_API = 'proxy-ims/en/ims_alerts';
+const WARNINGS_STALE_MS = 3 * 60 * 60 * 1000;   // IMS unreachable: keep showing the last answer this long
+let lastAlerts = null;                            // { json, at }
+
+async function fetchAlerts(fetchOpts) {
+    try {
+        const resp = await fetch(IMS_ALERTS_API, withDeadline(fetchOpts));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        if (!json || !json.data || !Array.isArray(json.data.alerts)) throw new Error('unexpected response');
+        lastAlerts = { json, at: Date.now() };
+    } catch (e) {
+        console.warn('IMS warnings unavailable:', e);
+    }
+    return lastAlerts && Date.now() - lastAlerts.at < WARNINGS_STALE_MS ? lastAlerts.json : null;
+}
+
+function warningUntil(iso) {
+    return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+// Settings → "Weather warnings (IMS)", or warn=0|1 in the URL. On unless switched off.
+const warningsEnabled = () => store.getItem('showWarnings') !== 'false';
+
+// IMS wording goes in as text (never HTML): the page runs inside Home Assistant's origin
+function renderWarnings(json) {
+    const el = document.getElementById('fcWarn');
+    const city = forecastLocations.find(l => l.id === forecastCityId);
+    const w = warningsEnabled() && json && city && (city.rid || city.seaRid)
+        ? imsWarnings.activeWarnings(json, { rid: city.rid, seaRid: city.seaRid }, Date.now(), 'en', s => parseIMSDateTime(s) * 1000)
+        : null;
+    if (!w || w.count === 0) { el.hidden = true; el.replaceChildren(); el.className = 'fc-warn'; return; }
+    el.className = 'fc-warn fc-warn-' + w.level;
+    el.replaceChildren(...w.warnings.map(x => {
+        const d = document.createElement('details');
+        d.className = 'fc-warn-item';
+        const s = document.createElement('summary');
+        s.append(textSpan('fc-warn-head', `${x.severity}: ${x.type}`), textSpan('fc-warn-until', `until ${warningUntil(x.to)}`));
+        const body = textSpan('fc-warn-text', x.text || x.title);
+        d.append(s, body);
+        return d;
+    }));
+    el.hidden = false;
 }
 
 // ── Short-term rain / radar nowcast ─────────────────────────────
@@ -180,14 +240,16 @@ function ncLoadGrid(url) {
     if (ncImageCache.has(url)) return ncImageCache.get(url);
     const p = new Promise((resolve, reject) => {
         const img = new Image();
+        const timer = setTimeout(() => { img.onload = img.onerror = null; img.src = ''; reject(new Error('radar image timed out: ' + url)); }, 20000);
         img.onload = () => {
+            clearTimeout(timer);
             const c = document.createElement('canvas');
             c.width = c.height = NC_SIZE;
             const ctx = c.getContext('2d', { willReadFrequently: true });
             ctx.drawImage(img, 0, 0, NC_SIZE, NC_SIZE);
             resolve(ncGridFromRGBA(ctx.getImageData(0, 0, NC_SIZE, NC_SIZE).data));
         };
-        img.onerror = () => reject(new Error('radar image failed: ' + url));
+        img.onerror = () => { clearTimeout(timer); reject(new Error('radar image failed: ' + url)); };
         img.src = url;
     });
     p.catch(() => ncImageCache.delete(url));
@@ -251,14 +313,16 @@ async function loadForecast({ fresh = false } = {}) {
     const city = forecastLocations.find(l => l.id === forecastCityId);
     const loc = forecastCityChoice === 'auto' && devicePosition
         ? { lat: devicePosition.lat, lon: devicePosition.lng } : city;
-    const [data, rain] = await Promise.all([
-        fetchForecast(forecastCityId, fetchOpts),
-        loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null),
+    // Each part is drawn as soon as it arrives: a slow rain or warnings request must not hide the forecast.
+    // `stale()`: a newer city was requested meanwhile, so this answer is dropped.
+    const stale = () => req !== forecastRequest;
+    const part = (promise, draw) => promise.then(v => { if (!stale()) draw(v); })
+        .catch(e => console.error('Forecast card part failed:', e));
+    await Promise.all([
+        part(fetchForecast(forecastCityId, fetchOpts), data => { if (data) forecastLoadedAt = Date.now(); renderForecast(data); }),
+        part(loc ? fetchRainSlots(loc.lat, loc.lon, fetchOpts) : Promise.resolve(null), rain => { if (rain) forecastLoadedAt = Date.now(); renderRainNowcast(rain); }),
+        part(warningsEnabled() ? fetchAlerts(fetchOpts) : Promise.resolve(null), renderWarnings),
     ]);
-    if (req !== forecastRequest) return;   // a newer city was requested meanwhile
-    if (data || rain) forecastLoadedAt = Date.now();
-    renderForecast(data);
-    renderRainNowcast(rain);
 }
 
 // Auto-refresh of the open forecast card. Goes by wall-clock age, not timer ticks:
@@ -391,13 +455,16 @@ async function loadForecastLocations() {
     try {
         const json = await (await fetch(IMS_LOCATIONS_API)).json();
         const list = Object.values(json.data || {})
-            .map(l => ({ id: parseInt(l.lid), name: String(l.name).trim(), lat: parseFloat(l.lat), lon: parseFloat(l.lon), park: l.is_park === '1' }))
+            .map(l => ({ id: parseInt(l.lid), name: String(l.name).trim(), lat: parseFloat(l.lat), lon: parseFloat(l.lon), park: l.is_park === '1',
+                         rid: imsRegionId(l.rid), seaRid: imsRegionId(l.sea_rid) }))
             .filter(l => l.id && l.name && isFinite(l.lat) && isFinite(l.lon));
         if (list.length) forecastLocations = list;
     } catch (e) {
         console.warn('IMS locations list unavailable, using built-in cities', e);
     }
 }
+
+function imsRegionId(v) { return v === null || v === undefined || v === '' || v === 'None' ? null : String(v); }
 
 function populateCitySelect() {
     const sel = document.getElementById('fcCitySelect');
@@ -465,6 +532,8 @@ function initForecastUI() {
     loadForecastLocations().then(() => {
         populateCitySelect();
         if (resolveAutoCity() && forecastVisible) loadForecast();
+        // The warnings need the town's region id, which only this list has: redraw them if they came in first
+        else if (lastAlerts) renderWarnings(lastAlerts.json);
     });
 
     // Without a device location, "nearest" follows the map as you pan
@@ -475,6 +544,14 @@ function initForecastUI() {
     document.getElementById('forecastToggleBtn').addEventListener('click', toggleForecastPanel);
     document.getElementById('fcClose').addEventListener('click', toggleForecastPanel);
     document.getElementById('fcRefresh').addEventListener('click', refreshForecast);
+
+    const warnBox = document.getElementById('showWarnings');
+    warnBox.checked = warningsEnabled();
+    warnBox.addEventListener('change', () => {
+        store.setItem('showWarnings', warnBox.checked);
+        if (warnBox.checked && forecastVisible && !lastAlerts) loadForecast();   // nothing fetched while it was off
+        else renderWarnings(lastAlerts && lastAlerts.json);
+    });
 
     // Restore panel state
     if (forecastVisible) {

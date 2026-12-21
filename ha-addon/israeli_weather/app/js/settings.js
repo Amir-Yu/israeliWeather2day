@@ -28,7 +28,7 @@ const calMode = new URLSearchParams(window.location.search).has('cal');
 //   • side panel starts collapsed
 // Optional params (also work without embed): panel=0|1, controls=0 (no side panel),
 // tools=0 (no forecast/satellite buttons), theme=light|dark|auto, play=0|1,
-// fc=0|1 (forecast card), sat=0|1 (satellite viewer), timeline=0 (start collapsed),
+// fc=0|1 (forecast card), sat=0|1 (satellite viewer), warn=0|1 (IMS weather warnings in the forecast card), timeline=0 (start collapsed),
 // tl=compact|stacked|row|minimal (timeline layout in short tiles), time=relative|time|date.
 const pageParams = new URLSearchParams(window.location.search);
 const EMBED = pageParams.has('embed') && pageParams.get('embed') !== '0';
@@ -55,6 +55,7 @@ const store = (() => {
     };
     seed('fc', 'forecastVisible');
     seed('sat', 'satVisible');
+    seed('warn', 'showWarnings');
     seed('play', 'isPlaying');
     const city = pageParams.get('city');
     if (city && (city === 'auto' || /^\d+$/.test(city))) store.setItem('forecastCity', city);

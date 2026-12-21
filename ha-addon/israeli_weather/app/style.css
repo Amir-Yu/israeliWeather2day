@@ -1046,6 +1046,22 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
 .fc-h-icon { font-size: 18px; line-height: 1.1; }
 .fc-h-temp { font-size: 12px; font-weight: bold; color: white; }
 
+.fc-h-rain { font-size: 10px; color: #7fc4ff; }
+.fc-h-rain-low { color: #7f8c8d; }
+
+/* Official IMS weather warnings for the town: a quiet tinted strip in the IMS level colour
+   (the level is also written out in the text, so colour is not the only cue) */
+.fc-warn { margin: 8px 0 6px; border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #ecf0f1;
+    background: rgba(255,255,255,0.06); }
+.fc-warn[hidden] { display: none; }
+.fc-warn-yellow { background: rgba(255, 215, 0, 0.14); }
+.fc-warn-orange { background: rgba(255, 140, 0, 0.16); }
+.fc-warn-red    { background: rgba(255, 77, 77, 0.18); }
+.fc-warn-item + .fc-warn-item { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.12); }
+.fc-warn-item > summary { cursor: pointer; font-weight: bold; }
+.fc-warn-until { margin-left: 8px; font-size: 11px; font-weight: normal; color: #aab4bb; }
+.fc-warn-text { display: block; margin-top: 3px; max-height: 110px; overflow: auto; white-space: pre-line; font-weight: normal; }
+
 /* National outlook (IMS text): secondary, at the bottom */
 .fc-outlook { margin-top: 10px; }
 .fc-outlook:has(.fc-desc:empty) { display: none; }
@@ -1223,7 +1239,7 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
     /* tiles: header + temp & stats in one row, rain, hours */
     .fc-outlook, .fc-foot { display: none; }
     .fc-card { padding: 6px 10px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; }
-    .fc-head, .fc-rain, .fc-hours { grid-column: 1 / -1; }
+    .fc-head, .fc-warn, .fc-rain, .fc-hours { grid-column: 1 / -1; }
     .fc-now { padding: 0; gap: 4px; }
     .fc-temp { font-size: 28px; }
     .fc-now-icon { font-size: 22px; }

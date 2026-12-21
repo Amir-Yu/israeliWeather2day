@@ -3,7 +3,7 @@
 A Home Assistant add-on for Israel: a rain radar map in the HA sidebar, plus a rain nowcast published as Home Assistant entities, two Lovelace cards and a notification blueprint.
 
 - **Radar map** in the sidebar (via Ingress, no extra port or certificate): IMS radar, RainViewer, IMS forecast, optional OpenWeatherMap layers. Street, satellite and dark base maps, plus **Auto** (street by day, dark from sunset to sunrise). It opens on your Home Assistant home location.
-- **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary.
+- **Rain entities**: raining now, rain soon, minutes until rain starts or stops, intensity, confidence and a text summary. Plus official **IMS weather warnings** and the **hourly rain forecast** for your town.
 - **Lovelace cards** ([separate repo](https://github.com/Amir-Yu/rain-radar-card), one HACS install):
   - **Rain Radar**: the nowcast on any dashboard.
   - **Rain Radar Map**: the live radar map in a dashboard tile, through HA's login, for every user (admin or not).
@@ -71,20 +71,29 @@ Published through MQTT (auto-discovered) when an MQTT broker is available, other
 | `sensor.rain_radar_intensity` | `none`, `light`, `moderate` or `heavy` |
 | `sensor.rain_radar_confidence` | percent |
 | `sensor.rain_radar_summary` | one-line headline. Attributes: `detail`, `walk_windows`, `slots`, `source`, `updated`, `ims` |
+| `sensor.rain_radar_warning_level` | `none`, `yellow`, `orange` or `red`: the worst official IMS warning in force for your nearest IMS town (a coastal town also gets the sea warnings) |
+| `sensor.rain_radar_warning_summary` | headline of the worst warning, e.g. "Orange Warning: High Sea" (+ number of others), or "No active warnings". Attributes: `count`, `warnings` (type, severity, `from`, `to`, and IMS's own title and text), `place`, `stale`, `source` |
+| `sensor.rain_radar_rain_next_6h` | mm of rain in the next 6 hours, from the IMS hourly forecast. Attributes: `hourly` (24 hours of `time`, `mm`, `chance`), `place`, `source` |
+| `sensor.rain_radar_rain_chance_6h` | highest IMS rain chance (%) in the next 6 hours |
 
-All entities belong to one device, "Rain radar". The IDs are `<domain>.rain_radar_<key>` with the keys `raining`, `rain_soon`, `starts_in`, `stops_in`, `intensity`, `confidence` and `summary`, whatever the `language` setting.
+The forecast panel shows the same warnings as a banner and the rain chance for each hour.
+
+The warning and rain-by-hour entities are model and warning data from the [Israel Meteorological Service](https://ims.gov.il), shown with their wording unchanged. Warnings are checked every 10 minutes; if IMS can't be reached the last answer is kept (`stale: true`) for up to 3 hours, then the entities become unknown. The hourly rain is a forecast, not the radar: `starts_in` and `raining` stay radar-based.
+
+All entities belong to one device, "Rain radar". The IDs are `<domain>.rain_radar_<key>` with the keys `raining`, `rain_soon`, `starts_in`, `stops_in`, `intensity`, `confidence`, `summary`, `warning_level`, `warning_summary`, `rain_next_6h` and `rain_chance_6h`, whatever the `language` setting.
 
 **How the prediction works.** A short, plain-language explanation of the radar nowcast (motion tracking, the model fallback, accuracy and limits) is in [docs/how-the-prediction-works.md](docs/how-the-prediction-works.md).
 
 **How confidence works.** Confidence is the share of the radar echo at the predicted start time (0-100%). Predictions that come only from the forecast model (no radar echo, for example beyond the radar horizon or when radar is down) get a fixed 30%. With the default `soon_confidence` of 50, `rain_soon` therefore fires only from radar. Lower `soon_confidence` to 30 or less to also get model-based heads-ups. `starts_in` is 0 only while it is raining.
 
-**Recorder tip.** `sensor.rain_radar_summary` carries large attributes (about 4 KB every 5 minutes). Exclude it from the recorder to keep the database small:
+**Recorder tip.** `sensor.rain_radar_summary` carries large attributes (about 4 KB every 5 minutes), and `sensor.rain_radar_rain_next_6h` about 2 KB. Exclude them from the recorder to keep the database small:
 
 ```yaml
 recorder:
   exclude:
     entities:
       - sensor.rain_radar_summary
+      - sensor.rain_radar_rain_next_6h
 ```
 
 The add-on recomputes every 5 minutes (at minute 1, 6, 11, ... past the hour, plus 30 seconds), when a new radar frame is out. The IMS forecast is cached for 30 minutes.
@@ -123,6 +132,10 @@ Small tiles have a choice of timeline layouts (`timeline_layout`) and frame-time
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FAmir-Yu%2FisraeliWeather2day%2Fmain%2Fblueprints%2Fautomation%2Frain_heads_up.yaml)
 
 "Rain heads-up" sends a notification when `rain_soon` turns on (at most one every 30 minutes), and optionally when the rain stops. It can be limited to an hour range and muted with a silent-mode switch. See the [blueprint guide](docs/blueprint.md) for all inputs and details.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FAmir-Yu%2FisraeliWeather2day%2Fmain%2Fblueprints%2Fautomation%2Fweather_warning.yaml)
+
+"Weather warning heads-up" sends a notification when IMS issues a new warning for your area, or raises one, at or above the level you choose (yellow, orange or red). It has the same hour range and silent-mode options. See the [blueprint guide](docs/blueprint.md#weather-warning-heads-up).
 
 ## Known limits
 

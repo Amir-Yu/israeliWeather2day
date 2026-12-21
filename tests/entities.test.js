@@ -103,7 +103,8 @@ test('intensityOf', () => {
 
 test('entityDefs', () => {
     assert.deepStrictEqual(entityDefs('en').map(d => d.key),
-        ['raining', 'rain_soon', 'starts_in', 'stops_in', 'intensity', 'confidence', 'summary']);
+        ['raining', 'rain_soon', 'starts_in', 'stops_in', 'intensity', 'confidence', 'summary',
+         'warning_level', 'warning_summary', 'rain_next_6h', 'rain_chance_6h']);
     for (const d of entityDefs('he')) assert.ok(/[^\x00-\x7f]/.test(d.name) && !/^[\x00-\x7f]+$/.test(d.name), d.key);
 });
 
@@ -136,4 +137,49 @@ test('language he: summary, detail and walk windows in Hebrew; en unchanged', ()
 test('addon slug is published on the summary attributes only when known', () => {
     assert.strictEqual(run(build(), { opts: { addon: 'a0d7b954_israeli_weather' } }).attributes.addon, 'a0d7b954_israeli_weather');
     assert.ok(!('addon' in run(build()).attributes));
+});
+
+const hours = mms => mms.map((mm, i) => ({ time: new Date(NOW + (i + 1) * 3600000).toISOString(), mm, chance: i * 10 }));
+const WARN = { level: 'orange', count: 2, stale: false, place: 'Haifa', warnings: [
+    { type: 'High Sea', severity: 'Orange Warning', level: 'orange', from: 'a', to: 'b', title: 't', text: 'x' },
+    { type: 'Strong Winds', severity: 'Yellow Warning', level: 'yellow', from: 'a', to: 'b', title: 't', text: 'y' }] };
+
+test('warnings: level, headline with the extra count, list in entity attributes', () => {
+    const s = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, null, NOW, { warnings: WARN }));
+    assert.strictEqual(s.warning_level, 'orange');
+    assert.strictEqual(s.warning_summary, 'Orange Warning: High Sea (+1)');
+    assert.strictEqual(s.entityAttributes.warning_summary.count, 2);
+    assert.strictEqual(s.entityAttributes.warning_summary.warnings[1].type, 'Strong Winds');
+    assert.strictEqual(s.entityAttributes.warning_summary.source, 'Israel Meteorological Service');
+});
+
+test('warnings: none active is a normal state, unknown data is null', () => {
+    const none = { level: 'none', count: 0, warnings: [], stale: false };
+    const a = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, null, NOW, { warnings: none }));
+    assert.strictEqual(a.warning_level, 'none');
+    assert.strictEqual(a.warning_summary, 'No active warnings');
+    const h = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, null, NOW, { warnings: none, lang: 'he' }));
+    assert.strictEqual(h.warning_summary, 'אין אזהרות פעילות');
+    const n = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, null, NOW, {}));
+    assert.strictEqual(n.warning_level, null);
+    assert.strictEqual(n.warning_summary, null);
+    assert.strictEqual(n.entityAttributes.warning_summary, null);
+});
+
+test('outlook: 6 h rain sum and best chance; 24 h detail stays off the summary attributes', () => {
+    const ims = { place: 'Haifa', current: {}, hourly: [], outlook: hours([0.5, 0.25, 0, 1, 0, 0.1, 9]) };
+    const s = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, ims, NOW, {}));
+    assert.strictEqual(s.rain_next_6h, 1.9);
+    assert.strictEqual(s.rain_chance_6h, 50);
+    assert.strictEqual(s.entityAttributes.rain_next_6h.hourly.length, 7);
+    assert.strictEqual(s.entityAttributes.rain_next_6h.place, 'Haifa');
+    assert.strictEqual(s.attributes.ims.outlook, undefined);
+    assert.strictEqual(s.attributes.ims.place, 'Haifa');
+});
+
+test('outlook: no IMS data gives null states', () => {
+    const s = withNow(() => computeStates(NC, { slots: build(), radarOk: true }, null, NOW, {}));
+    assert.strictEqual(s.rain_next_6h, null);
+    assert.strictEqual(s.rain_chance_6h, null);
+    assert.strictEqual(s.attributes.ims, null);
 });
