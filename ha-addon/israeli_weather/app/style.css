@@ -473,6 +473,7 @@ body.dark-theme .styled-select {
    cards and the side panel stay above it on every screen size.       */
 :root {
     --dock-h: 110px;
+    --credit-h: 0px;   /* map credit height, set from JS: it wraps on small screens */
     --gap: 10px;
     --safe-b: env(safe-area-inset-bottom, 0px);
     --vh: 100vh;
@@ -488,7 +489,7 @@ body.dark-theme .styled-select {
     [ ◀            ⏯              ▶ ]                              */
 .time-display {
     position: absolute;
-    bottom: calc(20px + var(--safe-b));
+    bottom: calc(max(20px, var(--credit-h) + 4px) + var(--safe-b));
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -517,7 +518,7 @@ body.dark-theme .styled-select {
 
 /* Slide down, leaving only the handle visible */
 .time-display.collapsed {
-    translate: 0 calc(100% + 20px + var(--safe-b));
+    translate: 0 calc(100% + max(20px, var(--credit-h) + 4px) + var(--safe-b));
 }
 .time-display > :not(.time-display-toggle) { transition: opacity 0.2s ease; }
 .time-display.collapsed > :not(.time-display-toggle) {
@@ -1223,7 +1224,7 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
         width: auto;
         max-width: none;
         transform: none;
-        bottom: calc(22px + var(--safe-b));   /* clear Leaflet attribution */
+        bottom: calc(max(22px, var(--credit-h) + 4px) + var(--safe-b));   /* clear the map credit */
         padding: 10px 12px 8px;
         border-radius: 18px;
         row-gap: 8px;
@@ -1254,7 +1255,7 @@ body.dark-theme .map-tool-btn.active { background-color: #43a047; color: white; 
         column-gap: 8px;
         row-gap: 6px;
         padding: 8px 10px;
-        bottom: calc(22px + var(--safe-b));
+        bottom: calc(max(22px, var(--credit-h) + 4px) + var(--safe-b));
         width: min(560px, calc(100% - 2 * var(--gap)));
         max-width: calc(100% - 2 * var(--gap));
     }

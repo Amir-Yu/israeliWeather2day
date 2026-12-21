@@ -472,10 +472,18 @@ function toggleTimeDisplay() {
 // use it (as --dock-h) to stay clear of it instead of hard-coded pixel offsets.
 function updateDockHeight() {
     const td = document.getElementById('timeDisplay');
-    const visible = td.classList.contains('collapsed') ? 0 : td.offsetHeight;
+    const credit = document.querySelector('.leaflet-control-attribution');
+    const creditH = credit ? credit.offsetHeight : 0;
+    // A wrapped credit pushes the timeline up (see --credit-h); count that lift as dock height
+    const lift = Math.max(0, creditH + 4 - 22);
+    const visible = td.classList.contains('collapsed') ? 0 : td.offsetHeight + lift;
+    document.documentElement.style.setProperty('--credit-h', creditH + 'px');
     document.documentElement.style.setProperty('--dock-h', visible + 'px');
 }
-new ResizeObserver(updateDockHeight).observe(document.getElementById('timeDisplay'));
+const dockObserver = new ResizeObserver(updateDockHeight);
+dockObserver.observe(document.getElementById('timeDisplay'));
+const creditEl = document.querySelector('.leaflet-control-attribution');
+if (creditEl) dockObserver.observe(creditEl);
 
 // Same breakpoint as the compact CSS layout
 const COMPACT_QUERY = window.matchMedia('(max-width: 900px), (max-height: 640px)');

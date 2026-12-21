@@ -155,6 +155,8 @@ While the map page is open, your browser also loads map tiles and radar images (
 
 Credits: [Israel Meteorological Service](https://ims.gov.il) (radar and forecast), [RainViewer](https://www.rainviewer.com), [Open-Meteo](https://open-meteo.com), [OpenWeatherMap](https://openweathermap.org) (optional layers), [Leaflet](https://leafletjs.com) and the map tile providers. This project is not affiliated with any of them; check their terms before heavy use.
 
+Source of the radar images, forecasts and warnings: the Israel Meteorological Service (IMS), https://ims.gov.il. IMS is not liable for this information or its use, and is not a party to its publication.
+
 ## Contributing
 
 Developer notes are in [NOTES.md](NOTES.md). Run the tests with `node --test tests/`.

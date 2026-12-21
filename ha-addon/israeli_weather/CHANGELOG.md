@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+- The map credit, README and add-on docs now say, as the Israel Meteorological Service (IMS) terms of use require, that IMS is not liable for the information and is not a party to its publication.
+- Fix: when the map credit wraps on a small screen or tile, the timeline now sits above it instead of covering it.
+
 ## 1.7.0
 
 - Fix: the forecast card could stay on its empty placeholders (`--°`) when one of its requests hung (Open-Meteo, IMS). Every request now has a timeout, each part of the card is drawn as soon as it arrives, and a failed forecast says so in the footer.

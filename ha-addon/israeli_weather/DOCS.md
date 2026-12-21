@@ -52,6 +52,8 @@ While the add-on runs: IMS about 1 radar list plus 1-2 radar PNGs per 5 minutes 
 
 Credits: Israel Meteorological Service, Open-Meteo, RainViewer, OpenWeatherMap, Leaflet.
 
+Source of the radar images, forecasts and warnings: the Israel Meteorological Service (IMS), https://ims.gov.il. IMS is not liable for this information or its use, and is not a party to its publication.
+
 ## Notes
 
 - Radar frames are 5-10 minutes old. For 1-5 minute reactions use a local rain sensor.
